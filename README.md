@@ -112,7 +112,7 @@ PYTHONPATH=src/engine:tests .venv/bin/python -m unittest discover -s tests
 The desktop app (needs [Rust](https://rustup.rs) and Node 18+):
 
 ```bash
-sh packaging/build_sidecar.sh          # the engine as one program, for the app
+python3 packaging/build_sidecar.py     # the engine as one program, for the app
 cd src/app && npm install && npx tauri icon icon.png
 npx tauri dev                          # or: npx tauri build  (installers in src/app/src-tauri/target/release/bundle)
 ```

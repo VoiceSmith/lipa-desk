@@ -1,5 +1,5 @@
 """Writes THIRD-PARTY-NOTICES.txt for the installers: the licence texts of every Python package bundled into the engine and
-every Rust crate in the app, read from the packages themselves. Run with the build environment's Python (build_sidecar.sh).
+every Rust crate in the app, read from the packages themselves. Run with the build environment's Python (build_sidecar.py).
 
   python packaging/notices.py <out file> <src-tauri folder>
 """
