@@ -18,16 +18,27 @@ Download the installer for your computer from the
 
 | Computer | File |
 |---|---|
-| Mac with Apple Silicon (M1 or newer) | `lipa.live.desktop_<version>_aarch64.dmg` |
+| Mac with Apple Silicon (M1 or newer) | `lipa.live.desktop_<version>_aarch64.dmg`, or one line in Terminal (below) |
 | Windows 10 or 11 | `lipa.live.desktop_<version>_x64-setup.exe` |
 | Linux | `.AppImage` (any distribution) or `.deb` (Ubuntu, Debian) |
 
-**Mac**
-1. Open the `.dmg` and drag **lipa.live desktop** into **Applications**.
+**Mac**: two ways, the same app.
+
+*Option A: one line in Terminal* (simplest; run it again any time to update):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VoiceSmith/lipa-desk/main/install.sh | sh
+```
+
+It downloads the latest `.dmg`, puts the app in Applications and opens it.
+
+*Option B: the .dmg*
+1. Download the `.dmg` from the Releases page, open it, and drag **lipa.live desktop** into **Applications**.
 2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
    Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
    Security → **Open Anyway**.
-3. Allow the microphone when asked.
+
+Either way, allow the microphone when the app asks.
 
 **Windows**
 1. Run the `-setup.exe`.
