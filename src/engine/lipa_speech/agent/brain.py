@@ -1,4 +1,4 @@
-"""The brain is lipa.live's own text chat (POST /api/chat/{slug}): Workers AI with the page's Context and rules, streamed."""
+"""The brain is your lipa agent's public text chat on lipa.live (POST /api/chat/{slug}), streamed."""
 from typing import AsyncIterator
 
 import aiohttp

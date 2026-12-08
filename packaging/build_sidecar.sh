@@ -31,3 +31,8 @@ SEP=:; [ "$EXE" = .exe ] && SEP=";"
 mkdir -p "$OUT"
 cp "$ROOT/dist/lipa-engine$EXE" "$OUT/lipa-engine-$TARGET$EXE"
 echo "Built $OUT/lipa-engine-$TARGET$EXE"
+# The licences that ship inside the installer: ours, and every bundled library's (needs cargo for the Rust part)
+NOTICES="$ROOT/src/app/src-tauri/notices"
+mkdir -p "$NOTICES"
+cp "$ROOT/LICENSE" "$NOTICES/LICENSE.txt"
+"$VENV/python" "$HERE/notices.py" "$NOTICES/THIRD-PARTY-NOTICES.txt" "$ROOT/src/app/src-tauri"

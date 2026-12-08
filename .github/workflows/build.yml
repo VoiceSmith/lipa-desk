@@ -5,6 +5,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write   # tauri-action creates the draft release and uploads the installers
+
 jobs:
   test:
     runs-on: ubuntu-22.04

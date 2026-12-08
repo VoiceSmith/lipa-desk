@@ -6,6 +6,8 @@
   POST /lipa-speech/player      from the home page only: {"do": "pause" | "resume" | "next" | ...} for the app's player window
   POST /lipa-speech/open-lipa   from the home page only: opens lipa.live in the browser (build your own agent)
   GET  /lipa-speech/status      {"app": "lipa-speech", "version", "ready", "step"}: how lipa's dashboard finds it
+  POST /lipa-speech/hear        WAV audio -> {"text"}: the ear, for your own code (from this computer only; see api.py)
+  POST /lipa-speech/speak       {"text", "voice"} -> WAV audio: the mouth, for your own code
   GET  /{slug}                  the lipa page (Talk opens it)
   WS   /ws/_                    Tap to talk on the home screen: the saved page's agent (YouTube only until one is set)
   WS   /ws/{slug}               the page's voice call: Whisper -> desktop command or lipa's chat -> Kokoro (call.py)
@@ -27,6 +29,7 @@ from aiohttp import web
 
 from .agent.brain import LipaChat, NoAgent
 from .agent.call import Call
+from . import api
 from .youtube.commands import SAID, AppPlayer, Desktop
 from .voice.ear import make_ear
 from .voice.mouth import make_mouth
@@ -135,6 +138,41 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             return web.json_response({"error": "Nothing to control."}, status=400)
         return web.json_response(described())
 
+    def own_computer(request: web.Request) -> bool:
+        """Your scripts (no Origin) and this app's pages, not other websites open in a browser."""
+        return "Origin" not in request.headers or same_page(request)
+
+    voice_lock = asyncio.Lock()  # One at a time: the models are shared with calls
+
+    async def api_hear(request: web.Request):
+        if not own_computer(request):
+            return web.json_response({"error": "Only programs on this computer can use the ear."}, status=403)
+        if not loading.ready:
+            return web.json_response({"error": "Still getting ready. Try again in a minute."}, status=503)
+        try:
+            samples = api.wav_to_samples(await request.read())
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        async with voice_lock:
+            text = await asyncio.to_thread(ear.hear, samples)
+        return web.json_response({"text": text})
+
+    async def api_speak(request: web.Request):
+        if not own_computer(request):
+            return web.json_response({"error": "Only programs on this computer can use the mouth."}, status=403)
+        if not loading.ready:
+            return web.json_response({"error": "Still getting ready. Try again in a minute."}, status=503)
+        try:
+            body = await request.json()
+            text, voice = str(body.get("text", "")).strip()[:5000], body.get("voice", settings.voice)
+            if not text:
+                raise ValueError("Send {\"text\": \"...\"}")
+        except (ValueError, TypeError, AttributeError) as e:
+            return web.json_response({"error": str(e) or "Send JSON"}, status=400)
+        async with voice_lock:
+            pcm, rate = await asyncio.to_thread(mouth.speak, text, voice if voice in ("female", "male") else "female")
+        return web.Response(body=api.samples_to_wav(pcm, rate), content_type="audio/wav")
+
     async def status(request: web.Request):
         cors = {"Access-Control-Allow-Origin": request.headers["Origin"]} if from_lipa(request) else {}
         return web.json_response({"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step}, headers=cors)
@@ -186,6 +224,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     app.add_routes([web.get("/", home), web.get("/lipa-speech/settings", get_settings), web.post("/lipa-speech/settings", save_settings),
                     web.post("/lipa-speech/player", player_control),
                     web.post("/lipa-speech/open-lipa", open_lipa),
+                    web.post("/lipa-speech/hear", api_hear), web.post("/lipa-speech/speak", api_speak),
                     web.get("/lipa-speech/status", status), web.get("/ws/{slug}", call), web.route("*", "/{tail:.*}", passthrough)])
     return app
 

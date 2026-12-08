@@ -11,16 +11,40 @@ you speak -> Whisper (here) -> "play ..."?  yes -> YouTube
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
 
+## Install
+
+Download the installer for your computer from the
+[Releases page](https://github.com/VoiceSmith/lipa-desk/releases/latest):
+
+| Computer | File |
+|---|---|
+| Mac with Apple Silicon (M1 or newer) | `lipa.live.desktop_<version>_aarch64.dmg` |
+| Windows 10 or 11 | `lipa.live.desktop_<version>_x64-setup.exe` |
+| Linux | `.AppImage` (any distribution) or `.deb` (Ubuntu, Debian) |
+
+**Mac**
+1. Open the `.dmg` and drag **lipa.live desktop** into **Applications**.
+2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
+   Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
+   Security → **Open Anyway**.
+3. Allow the microphone when asked.
+
+**Windows**
+1. Run the `-setup.exe`.
+2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
+
+**Linux**
+- AppImage: `chmod +x lipa.live*.AppImage`, then run it.
+- Debian or Ubuntu: `sudo apt install ./lipa.live*.deb`
+
 ## Use it
 
-1. Install lipa.live desktop (Mac, Windows or Linux) from the Releases page, and open it.
-2. The first start downloads Whisper and Kokoro (about 0.6 GB, once).
-3. Tap the microphone and talk.
+1. Open lipa.live desktop. The first start downloads the speech models (about 0.6 GB, once); after that it starts in
+   seconds and works without downloading again.
+2. Tap the microphone and talk.
 
-It lives in the menu bar (tray): closing the window keeps it there; Quit stops it.
-
-The installers aren't signed yet. On a Mac, the first time, right-click the app and choose Open. On Windows, choose
-More info, then Run anyway.
+It lives in the menu bar (tray): closing the window keeps it there; Quit stops it. To remove it, quit it and delete the
+app; its models and settings are in `~/.lipa-speech` (delete that folder too).
 
 ## Answered on your computer
 

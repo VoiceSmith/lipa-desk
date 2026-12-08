@@ -39,6 +39,11 @@
     ],
     "macOS": {
       "minimumSystemVersion": "13.0"
-    }
+    },
+    "resources": [
+      "notices/LICENSE.txt",
+      "notices/THIRD-PARTY-NOTICES.txt"
+    ],
+    "copyright": "Copyright (C) 2026 lipa.live. GPL-3.0."
   }
 }
