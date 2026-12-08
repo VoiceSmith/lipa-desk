@@ -1,0 +1,48 @@
+# Builds the desktop app for Mac (Apple Silicon), Windows and Linux. A tag like v0.2.0 makes a draft release with the installers.
+name: build
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install aiohttp numpy
+      - run: PYTHONPATH=src/engine:tests python -m unittest discover -s tests
+
+  app:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux libraries for the window
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: The engine, as one program
+        shell: bash
+        run: sh packaging/build_sidecar.sh
+      - name: Icons
+        working-directory: src/app
+        run: npm install && npx tauri icon icon.png
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: src/app
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: lipa.live desktop ${{ github.ref_name }}
+          releaseDraft: true

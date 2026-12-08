@@ -1,0 +1,34 @@
+{
+  "_about": "Every model lipa.live desktop uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads.",
+  "whisper-mac": {
+    "what": "Ears on an Apple Silicon Mac: Whisper small, English, for the GPU (mlx)",
+    "official": "https://huggingface.co/openai/whisper-small",
+    "license": "MIT",
+    "huggingface": "mlx-community/whisper-small-mlx",
+    "size_mb": 480
+  },
+  "whisper-cpu": {
+    "what": "Ears on Windows, Linux and Intel Macs: Whisper small.en for the CPU (faster-whisper)",
+    "official": "https://huggingface.co/openai/whisper-small.en",
+    "license": "MIT",
+    "huggingface": "Systran/faster-whisper-small.en",
+    "size_mb": 480
+  },
+  "kokoro": {
+    "what": "Mouth: Kokoro-82M, a small natural English voice, as ONNX (kokoro-onnx)",
+    "official": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "license": "Apache-2.0",
+    "files": {
+      "kokoro-v1.0.int8.onnx": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
+      "voices-v1.0.bin": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+    },
+    "size_mb": 115
+  },
+  "qwen": {
+    "what": "Optional tiny model for YouTube phrasings the rules miss: Qwen2.5 0.5B Instruct, 4-bit (mlx, Apple Silicon)",
+    "official": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
+    "license": "Apache-2.0",
+    "huggingface": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
+    "size_mb": 280
+  }
+}

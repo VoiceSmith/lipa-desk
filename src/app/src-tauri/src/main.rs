@@ -1,0 +1,269 @@
+// lipa.live desktop: the desktop app. A small window and a tray icon around the voice engine (engine/, bundled as the
+// "lipa-engine" sidecar). The engine serves every screen on http://127.0.0.1:<port> (Settings, Talk, the lipa page) and does
+// the listening and speaking; this shell starts it, shows it, and stops it when the app quits.
+// The engine takes port 8045, or the next free one up to 8048, and says which (LIPA_ENGINE_PORT=...): the window follows it.
+// YouTube plays in the app's own player window: the engine asks for it (LIPA_PLAYER {"open": url} / {"do": "pause"}), and is told
+// when that window closes ("player-closed" on its stdin).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+use tauri_plugin_shell::ShellExt;
+
+const PORTS: std::ops::RangeInclusive<u16> = 8045..=8048;
+
+#[derive(Default)]
+struct Engine {
+    child: Mutex<Option<CommandChild>>,
+    port: Mutex<Option<u16>>,
+}
+
+fn addr(port: u16) -> SocketAddr {
+    SocketAddr::from(([127, 0, 0, 1], port))
+}
+
+// An engine already running on this port (started by hand while developing): its settings page answers
+fn is_engine(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect_timeout(&addr(port), Duration::from_millis(300)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(800)));
+    let _ = s.write_all(b"GET /lipa-speech/settings HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
+    let mut head = [0u8; 12];
+    s.read_exact(&mut head).is_ok() && head.ends_with(b"200")
+}
+
+fn open_port(app: &AppHandle, port: u16) {
+    app.state::<Engine>().port.lock().unwrap().replace(port);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // The engine says its port just before it starts listening: wait until it does
+        for _ in 0..100 {
+            if TcpStream::connect_timeout(&addr(port), Duration::from_millis(200)).is_ok() {
+                break;
+            }
+            tokio_sleep(100).await;
+        }
+        show(&app, true);
+    });
+}
+
+async fn tokio_sleep(ms: u64) {
+    tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await.ok();
+}
+
+// Words for the person on the starting screen (splash/index.html)
+fn tell(app: &AppHandle, text: &str) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(&format!("window.lipaProblem && window.lipaProblem({:?})", text));
+    }
+}
+
+fn show(app: &AppHandle, home: bool) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if home {
+        if let Some(port) = *app.state::<Engine>().port.lock().unwrap() {
+            let _ = w.navigate(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap());
+        }
+    }
+    let _ = w.show();
+    let _ = w.unminimize();
+    let _ = w.set_focus();
+}
+
+// Runs in the player window on every page. It uses YouTube's own player (#movie_player: playVideo, getPlayerState, mute...),
+// which keeps its state; changing the <video> element directly is undone by it.
+// - ads play muted, and the sound comes back as it was when the video starts. YouTube marks its player "ad-showing"
+//   during an ad. Nothing is skipped or blocked.
+const PLAYER_SCRIPT: &str = r#"
+(() => {
+  let inAd = false, wasMuted = false, page = '';
+  window.__lipaPaused = false;
+  setInterval(() => {
+    const yt = document.getElementById('movie_player'), v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+    if (!yt || !v || typeof yt.getPlayerState !== 'function') return;
+    const ad = yt.classList.contains('ad-showing'), state = yt.getPlayerState();
+    if (ad && !inAd) { inAd = true; wasMuted = yt.isMuted(); yt.mute(); }
+    else if (ad && !yt.isMuted()) yt.mute();
+    else if (!ad && inAd) { inAd = false; if (!wasMuted) yt.unMute(); }
+    if (location.href !== page) { page = location.href; window.__lipaPaused = false; }
+    if (!ad && state === 1 && v.currentTime > 2) window.__lipaStarted = location.href;  // Playing: no more nudges (start_playing)
+  }, 400);
+})();
+"#;
+
+// The player window: YouTube pages only
+fn player_open(app: &AppHandle, url: &str) {
+    let Ok(url) = Url::parse(url) else { return };
+    if url.scheme() != "https" || !matches!(url.host_str(), Some("www.youtube.com" | "youtube.com")) {
+        return;
+    }
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = handle.get_webview_window("player") {
+            let _ = w.navigate(url);
+            let _ = w.show();
+            return;
+        }
+        #[allow(unused_mut)]
+        let mut builder = WebviewWindowBuilder::new(&handle, "player", WebviewUrl::External(url))
+            .title("YouTube · lipa.live desktop")
+            .inner_size(720.0, 460.0)
+            .min_inner_size(360.0, 240.0)
+            .initialization_script(PLAYER_SCRIPT);
+        #[cfg(target_os = "macos")]
+        if let Some(mtm) = objc2::MainThreadMarker::new() {
+            use objc2_web_kit::{WKAudiovisualMediaTypes, WKWebViewConfiguration};
+            let config = unsafe { WKWebViewConfiguration::new(mtm) };
+            unsafe { config.setMediaTypesRequiringUserActionForPlayback(WKAudiovisualMediaTypes::None) };
+            builder = builder.with_webview_configuration(config);
+        }
+        if let Err(e) = builder.build() {
+            eprintln!("player window: {e}");
+        }
+    });
+}
+
+// A new video can load paused ("unstarted"): YouTube only starts it for a person's tap, and WebKit counts JavaScript run by
+// the app (eval) as one, but not the page script above. So for its first 25 seconds, until it plays, the app starts it,
+// unless a pause was asked for. An ad first is fine: it keeps nudging until the video itself plays.
+const START_PLAYING: &str = "{ const yt = document.getElementById('movie_player'); \
+  if (yt && typeof yt.getPlayerState === 'function' && !window.__lipaPaused && window.__lipaStarted !== location.href \
+      && [-1, 2, 5].includes(yt.getPlayerState())) yt.playVideo(); }";
+
+fn start_playing(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for _ in 0..25 {
+            tokio_sleep(1000).await;
+            let Some(w) = app.get_webview_window("player") else { return };
+            let _ = w.eval(START_PLAYING);
+        }
+    });
+}
+
+// What each control does on the YouTube page
+fn player_do(app: &AppHandle, name: &str) {
+    const YT: &str = "const yt = document.getElementById('movie_player'), v = document.querySelector('video'), api = yt && typeof yt.playVideo === 'function';";
+    let js = match name {
+        "pause" => "window.__lipaPaused = true; api ? yt.pauseVideo() : v && v.pause();",
+        "resume" => "window.__lipaPaused = false; api ? yt.playVideo() : v && v.play();",
+        "next" => "if (api) yt.nextVideo(); else { const b = document.querySelector('.ytp-next-button'); b && b.click(); }",
+        "previous" => "history.back();",
+        "replay" => "window.__lipaPaused = false; if (api) { yt.seekTo(0, true); yt.playVideo(); } else if (v) { v.currentTime = 0; v.play(); }",
+        "mute" => "api ? yt.mute() : v && (v.muted = true);",
+        "unmute" => "api ? yt.unMute() : v && (v.muted = false);",
+        "louder" => "if (api) { yt.unMute(); yt.setVolume(Math.min(100, yt.getVolume() + 20)); } else if (v) { v.muted = false; v.volume = Math.min(1, v.volume + 0.2); }",
+        "quieter" => "if (api) yt.setVolume(Math.max(5, yt.getVolume() - 20)); else if (v) v.volume = Math.max(0.05, v.volume - 0.2);",
+        _ => return,
+    };
+    if let Some(w) = app.get_webview_window("player") {
+        let _ = w.eval(&format!("{{ {YT} {js} }}"));
+    }
+}
+
+fn player_order(app: &AppHandle, order: &str) {
+    let Ok(order) = serde_json::from_str::<serde_json::Value>(order) else { return };
+    if let Some(url) = order.get("open").and_then(|u| u.as_str()) {
+        player_open(app, url);
+        start_playing(app);
+    } else if let Some(name) = order.get("do").and_then(|d| d.as_str()) {
+        player_do(app, name);
+        if matches!(name, "next" | "previous") {
+            start_playing(app);
+        }
+    }
+}
+
+fn start_engine(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(port) = PORTS.into_iter().find(|p| is_engine(*p)) {
+        open_port(app, port);
+        return Ok(());
+    }
+    // LIPA_EXIT_WITH_STDIN: the engine stops by itself when this app goes away, even if it is killed
+    let command = app.shell().sidecar("lipa-engine").map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    let command = command.env("LIPA_EXIT_WITH_STDIN", "1");
+    // While developing: the engine reads its page from source, so a UI change needs only a reload (no engine rebuild)
+    #[cfg(debug_assertions)]
+    let command = command.env("LIPA_UI_DIR", concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/lipa_speech/ui"));
+    let (mut events, child) = command.spawn().map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    app.state::<Engine>().child.lock().unwrap().replace(child);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut started = false;
+        while let Some(event) = events.recv().await {
+            match event {
+                CommandEvent::Stdout(line) | CommandEvent::Stderr(line) => {
+                    let line = String::from_utf8_lossy(&line);
+                    print!("{line}");
+                    if let Some(port) = line.trim().strip_prefix("LIPA_ENGINE_PORT=").and_then(|p| p.parse().ok()) {
+                        started = true;
+                        open_port(&app, port);
+                    } else if let Some(order) = line.trim().strip_prefix("LIPA_PLAYER ") {
+                        player_order(&app, order);
+                    } else if let Some(problem) = line.trim().strip_prefix("LIPA_ENGINE_ERROR=") {
+                        tell(&app, problem);
+                    }
+                }
+                CommandEvent::Terminated(_) if !started => tell(&app, "lipa.live desktop stopped while starting. Open it again; if it keeps happening, restart the computer."),
+                _ => {}
+            }
+        }
+    });
+    Ok(())
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .manage(Engine::default())
+        .setup(|app| {
+            start_engine(app.handle())?;
+            let open = MenuItem::with_id(app, "open", "Open lipa.live desktop", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit lipa.live desktop", true, None::<&str>)?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("lipa.live desktop")
+                .menu(&Menu::with_items(app, &[&open, &quit])?)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => show(app, true),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+            Ok(())
+        })
+        // Closing the main window keeps lipa.live desktop in the tray (the menu-bar icon); Quit there stops it.
+        // Closing the player stops the music, and the engine is told
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+                let _ = window.hide();
+                api.prevent_close();
+            }
+            WindowEvent::Destroyed if window.label() == "player" => {
+                eprintln!("player window closed");
+                if let Some(child) = window.app_handle().state::<Engine>().child.lock().unwrap().as_mut() {
+                    let _ = child.write(b"player-closed\n");
+                }
+            }
+            _ => {}
+        })
+        .build(tauri::generate_context!())
+        .expect("lipa.live desktop couldn't start");
+
+    app.run(|app, event| match event {
+        RunEvent::Exit => {
+            if let Some(child) = app.state::<Engine>().child.lock().unwrap().take() {
+                let _ = child.kill();
+            }
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show(app, false),
+        _ => {}
+    });
+}

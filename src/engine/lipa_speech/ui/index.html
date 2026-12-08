@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lipa.live desktop</title>
+<style>
+  :root { --ink: #11111b; --muted: #6b6b80; --line: #e6e6ef; --brand: #4f46e5; --soft: #f3f2ff; --ok: #16a34a; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(900px 500px at 85% -10%, #ecebff 0%, #fff 60%); min-height: 100vh; }
+  main { max-width: 560px; margin: 0 auto; padding: 36px 22px 48px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.03em; }
+  .sub { margin: 4px 0 22px; color: var(--muted); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; flex: none; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .status small { font-weight: 400; color: var(--muted); }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 13.5px; }
+  label:first-of-type { margin-top: 0; }
+  input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--soft); border-color: var(--brand); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+  button { border: 0; border-radius: 10px; padding: 11px 18px; font: 600 15px/1 inherit; cursor: pointer; background: var(--soft); color: var(--brand); }
+  button.main { background: var(--brand); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .msg { font-size: 13.5px; } .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+  .talk { text-align: center; }
+  .talk .status { justify-content: center; }
+  .mic { width: 84px; height: 84px; margin: 18px auto 8px; display: grid; place-items: center; border-radius: 50%; padding: 0;
+    background: var(--brand); color: #fff; box-shadow: 0 10px 30px -10px rgba(79, 70, 229, .7); transition: transform .15s; }
+  .mic svg { width: 34px; height: 34px; }
+  .mic.on { background: #dc2626; box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); animation: ring 1.4s ease-out infinite; }
+  .mic.speaking { transform: scale(1.06); }
+  @keyframes ring { to { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); } }
+  .mic-label { font-weight: 600; }
+  .lines { margin-top: 12px; text-align: left; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lines:empty { display: none; }
+  .line { padding: 7px 11px; border-radius: 12px; background: var(--soft); font-size: 14px; max-width: 88%; }
+  .line.you { align-self: flex-end; background: var(--ink); color: #fff; }
+  .player .now { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .player .now small { color: var(--muted); }
+  .player .now b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+  .controls { display: flex; justify-content: center; gap: 10px; margin: 12px 0 6px; }
+  .controls button { width: 52px; height: 44px; padding: 0; font-size: 18px; }
+  .controls button.on { background: var(--brand); color: #fff; }
+  .page-link { display: inline-block; margin-top: 12px; font-size: 13.5px; color: var(--brand); cursor: pointer; }
+  footer { color: var(--muted); font-size: 12.5px; text-align: center; }
+  footer a { color: inherit; }
+  main { padding: 18px 16px 28px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 20px; }
+  .sub { margin: 2px 0 14px; font-size: 13.5px; }
+  .tabs { display: flex; gap: 4px; padding: 4px; background: #f1f0f7; border-radius: 12px; margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 9px 6px; font-size: 14px; background: transparent; color: var(--muted); border-radius: 9px; }
+  .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 27, .12); }
+  .card { padding: 16px; margin-bottom: 12px; }
+  .promo { position: relative; overflow: hidden; color: #fff; border: 0;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 120%); }
+  .promo::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%;
+    background: rgba(255, 255, 255, .12); }
+  .promo .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    background: rgba(255, 255, 255, .18); padding: 3px 8px; border-radius: 99px; }
+  .promo h2 { margin: 8px 0 4px; font-size: 19px; letter-spacing: -.02em; line-height: 1.25; }
+  .promo p { margin: 0 0 12px; font-size: 13.5px; opacity: .92; }
+  .promo ul { margin: 0 0 14px; padding: 0; list-style: none; font-size: 13.5px; display: grid; gap: 3px; }
+  .promo li::before { content: "✓  "; font-weight: 700; }
+  .promo button { background: #fff; color: #4f46e5; position: relative; z-index: 1; }
+  .promo small { display: block; margin-top: 8px; font-size: 12px; opacity: .8; }
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 14.5px; }
+  .player { padding: 12px 16px; }
+  .player .controls { margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>lipa.live desktop</h1><span class="dot" id="dot" title="Status"></span></header>
+  <p class="sub">Talk to your lipa agent in English. Speech uses your computer.</p>
+
+  <nav class="tabs" role="tablist">
+    <button class="on" data-tab="talk" role="tab">🎙 Talk</button>
+    <button data-tab="music" role="tab">🎵 Music</button>
+    <button data-tab="focus" role="tab">🎧 Focus</button>
+  </nav>
+
+  <div class="card player" id="player" hidden>
+    <div class="now"><small>Now playing</small><b id="nowTitle"></b></div>
+    <div class="controls">
+      <button data-do="previous" aria-label="Previous" title="Previous">⏮</button>
+      <button id="playPause" aria-label="Pause" title="Pause">⏸</button>
+      <button data-do="next" aria-label="Next" title="Next">⏭</button>
+      <button id="muteBtn" aria-label="Mute" title="Mute">🔇</button>
+    </div>
+  </div>
+
+  <section data-pane="talk">
+    <div class="card talk">
+      <div class="status"><span id="state">Starting…</span></div>
+      <button class="mic" id="mic" disabled aria-label="Tap to talk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <div class="mic-label" id="micLabel">Tap to talk</div>
+      <div class="lines" id="lines"></div>
+      <a class="page-link" id="pageLink" hidden>Open your lipa page</a>
+    </div>
+
+    <div class="card promo">
+      <span class="tag">For your business</span>
+      <h2>Get your own voice agent in minutes</h2>
+      <p>Like this, but it talks to your customers, so you don’t have to.</p>
+      <ul>
+        <li>Answers calls and questions, day and night</li>
+      </ul>
+      <button class="lipa-link">Build your voice agent →</button>
+      <small>On lipa.live. No code, ready in minutes.</small>
+    </div>
+
+    <div class="card">
+      <label for="voice">Voice</label>
+      <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
+    </div>
+  </section>
+
+  <section data-pane="music" hidden>
+    <div class="card">
+      <h3>YouTube</h3>
+      <div id="playInRow" hidden>
+        <label for="playIn">Play in</label>
+        <select id="playIn" data-save="play_in"><option value="browser">My browser</option><option value="app">This app (pause, next, mute by voice)</option></select>
+      </div>
+      <label for="plays">YouTube plays</label>
+      <select id="plays" data-save="plays">
+        <option value="music">Music: video songs</option>
+        <option value="lyrics">Lyrics: songs with their lyrics</option>
+        <option value="video">Videos: anything you ask for</option>
+      </select>
+      <label for="commands">Music by voice</label>
+      <select id="commands" data-save="commands">
+        <option value="off">Off</option>
+        <option value="rules">On</option>
+        <option value="smart">On, and understand more ways of saying it</option>
+      </select>
+      <div class="hint" id="commandsHint">While music plays in this app, start with “Lipa, …” to ask your agent.</div>
+      <div class="msg" id="saved" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <section data-pane="focus" hidden>
+    <div class="card talk"><h3>Focus</h3><div class="hint">Coming soon.</div></div>
+  </section>
+
+  <footer>lipa.live desktop <span id="version"></span> · free for personal use</footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, filled = false;
+// The page as a link people recognise: lipa.live/yourname (a local or http server keeps its http://)
+const link = (s) => s.slug ? `${s.site.replace(/^https:\/\//, '')}/${s.slug}` : '';
+
+async function look() {
+  try {
+    current = await (await fetch('/lipa-speech/settings')).json();
+  } catch { $('state').textContent = 'The voice engine isn’t running'; $('dot').className = 'dot bad'; return; }
+  const s = current;
+  if (!filled) {
+    filled = true;
+    $('playInRow').hidden = !s.player?.in_app;
+    $('commands').querySelector('[value=smart]').disabled = !s.smart;
+  }
+  if (!document.activeElement?.dataset?.save) {  // Also changed by voice
+    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in;
+  }
+  $('version').textContent = s.version;
+  const failed = s.step.startsWith("Couldn't");
+  $('dot').className = 'dot' + (s.ready ? ' ok' : failed ? ' bad' : '');
+  $('state').innerHTML = s.ready ? 'Ready' : `${s.step || 'Starting'}…` + (s.first_time ? ' <small>The first time it downloads about 0.6 GB.</small>' : '');
+  if (failed) $('state').textContent = s.step;
+  $('mic').disabled = !s.ready;
+  if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${link(s)}` : 'Tap to talk · ask for any song';
+  $('pageLink').hidden = !s.slug;
+  const p = s.player || {};
+  $('player').hidden = !(p.in_app && p.title);
+  $('nowTitle').textContent = p.title;
+  $('playPause').textContent = p.playing ? '⏸' : '▶';
+  $('playPause').title = $('playPause').ariaLabel = p.playing ? 'Pause' : 'Play';
+  $('muteBtn').classList.toggle('on', !!p.muted);
+  $('muteBtn').textContent = p.muted ? '🔈' : '🔇';
+  $('muteBtn').title = $('muteBtn').ariaLabel = p.muted ? 'Unmute' : 'Mute';
+}
+
+$('pageLink').onclick = () => { location.href = `/${current.slug}`; };
+
+// --- The app's YouTube player: the same controls as by voice ---
+async function control(name) {
+  const res = await fetch('/lipa-speech/player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: name }) });
+  if (res.ok) { current = await res.json(); look(); }
+}
+document.querySelectorAll('.controls [data-do]').forEach(b => { b.onclick = () => control(b.dataset.do); });
+$('playPause').onclick = () => control(current?.player?.playing ? 'pause' : 'resume');
+$('muteBtn').onclick = () => control(current?.player?.muted ? 'unmute' : 'mute');
+
+// --- Tap to talk: the microphone to the engine (16 kHz, 16-bit), its voice back; the same call the lipa page makes ---
+let call = null;
+$('mic').onclick = () => (call ? hangUp() : talk());
+
+async function talk() {
+  const ctx = new AudioContext();
+  let mic;
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    ctx.close();
+    $('micLabel').textContent = 'Allow the microphone for lipa.live desktop, then tap again';
+    return;
+  }
+  const ws = new WebSocket(`ws://${location.host}/ws/_`);
+  ws.binaryType = 'arraybuffer';
+  const source = ctx.createMediaStreamSource(mic), proc = ctx.createScriptProcessor(4096, 1, 1);
+  source.connect(proc); proc.connect(ctx.destination);
+  call = { ctx, mic, ws, proc, next: 0, playing: new Set() };
+  $('mic').classList.add('on');
+  $('micLabel').textContent = 'Connecting…';
+  $('lines').innerHTML = '';
+  proc.onaudioprocess = (e) => {
+    if (ws.readyState !== 1) return;
+    const input = e.inputBuffer.getChannelData(0), ratio = ctx.sampleRate / 16000;
+    const pcm = new Int16Array(Math.floor(input.length / ratio));
+    for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)])) * 32767;
+    ws.send(pcm.buffer);
+  };
+  ws.onmessage = (e) => heard(JSON.parse(e.data));
+  ws.onclose = () => hangUp();
+}
+
+let lastRole = null;
+function heard(m) {
+  if (!call) return;
+  if (m.type === 'status') $('micLabel').textContent = 'Listening… tap to stop';
+  if (m.type === 'error') { $('micLabel').textContent = m.message; hangUp(true); }
+  if (m.type === 'transcript') {
+    const box = $('lines');
+    if (m.role === lastRole && box.lastChild) box.lastChild.textContent += m.text;
+    else {
+      if (m.role === 'user') box.innerHTML = '';  // Only the last request and its answer
+      const d = document.createElement('div'); d.className = 'line' + (m.role === 'user' ? ' you' : ''); d.textContent = m.text; box.append(d); }
+    lastRole = m.role;
+    box.scrollTop = box.scrollHeight;
+  }
+  if (m.type === 'transcript_end') lastRole = null;
+  if (m.type === 'audio') play(m.data, m.rate);
+  if (m.type === 'interrupted') { call.playing.forEach(s => s.stop()); call.playing.clear(); call.next = 0; }
+  if (m.type === 'control' && m.action === 'end_call') setTimeout(() => hangUp(), 500);
+}
+
+function play(b64, rate) {
+  const bin = atob(b64), pcm = new Int16Array(bin.length / 2);
+  for (let i = 0; i < pcm.length; i++) pcm[i] = (bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;
+  const buf = call.ctx.createBuffer(1, pcm.length, rate), ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const src = call.ctx.createBufferSource();
+  src.buffer = buf; src.connect(call.ctx.destination);
+  call.next = Math.max(call.next, call.ctx.currentTime + 0.05);
+  src.start(call.next);
+  call.next += buf.duration;
+  call.playing.add(src);
+  $('mic').classList.add('speaking');
+  src.onended = () => { call?.playing.delete(src); if (call && !call.playing.size) $('mic').classList.remove('speaking'); };
+}
+
+function hangUp(keepLabel) {
+  if (!call) return;
+  const c = call;
+  call = null;
+  c.proc.disconnect(); c.mic.getTracks().forEach(t => t.stop()); c.ctx.close();
+  if (c.ws.readyState <= 1) c.ws.close();
+  $('mic').classList.remove('on', 'speaking');
+  if (!keepLabel) $('micLabel').textContent = 'Tap to talk';
+  look();
+}
+
+// --- Tabs ---
+document.querySelectorAll('.tabs button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+  };
+});
+
+// --- Settings save as soon as they change ---
+document.querySelectorAll('[data-save]').forEach(el => {
+  el.onchange = async () => {
+    const key = el.dataset.save, value = el.value;
+    const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: value }) });
+    const out = await res.json();
+    $('saved').className = 'msg ' + (res.ok ? 'ok' : 'bad');
+    $('saved').textContent = res.ok ? 'Saved' : out.error;
+    setTimeout(() => { $('saved').textContent = ''; }, 1500);
+    if (res.ok) { current = out; el.blur(); look(); }
+  };
+});
+
+// --- lipa.live: build your own agent (opens in the browser) ---
+document.querySelectorAll('.lipa-link').forEach(el => { el.onclick = () => fetch('/lipa-speech/open-lipa', { method: 'POST' }); });
+
+look();
+setInterval(look, 2000);
+</script>
+</body>
+</html>

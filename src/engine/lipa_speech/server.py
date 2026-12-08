@@ -1,0 +1,261 @@
+"""The lipa.live desktop engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
+
+  GET  /                        the app's home: Talk, Music and Focus
+  GET  /lipa-speech/settings    {site, slug, voice, commands, plays, play_in, ready, step, version, smart, player}
+  POST /lipa-speech/settings    from the home page only: saves to ~/.lipa-speech/settings.json
+  POST /lipa-speech/player      from the home page only: {"do": "pause" | "resume" | "next" | ...} for the app's player window
+  POST /lipa-speech/open-lipa   from the home page only: opens lipa.live in the browser (build your own agent)
+  GET  /lipa-speech/status      {"app": "lipa-speech", "version", "ready", "step"}: how lipa's dashboard finds it
+  GET  /{slug}                  the lipa page (Talk opens it)
+  WS   /ws/_                    Tap to talk on the home screen: the saved page's agent (YouTube only until one is set)
+  WS   /ws/{slug}               the page's voice call: Whisper -> desktop command or lipa's chat -> Kokoro (call.py)
+  anything else                 passed through to the lipa site (scripts, styles, the text chat)
+
+Run: lipa-speech   (LIPA_SITE, LIPA_SLUG, SPEECH_HOST, SPEECH_PORT, SPEECH_CACHE, SPEECH_VOICE override the saved settings)
+Port: 8045, or the next free one up to 8048 when another program has it; it prints LIPA_ENGINE_PORT=... for the desktop app.
+"""
+import asyncio
+import json
+import webbrowser
+from importlib import metadata, resources
+import os
+import re
+from pathlib import Path
+
+import aiohttp
+from aiohttp import web
+
+from .agent.brain import LipaChat, NoAgent
+from .agent.call import Call
+from .youtube.commands import SAID, AppPlayer, Desktop
+from .voice.ear import make_ear
+from .voice.mouth import make_mouth
+from .ports import Ear, Mouth
+from .settings import Settings
+from .youtube import smart
+
+PAGE_JSON = re.compile(r'<script[^>]*id="lipa-page"[^>]*>(.*?)</script>', re.S)
+try:
+    VERSION = metadata.version("lipa-speech")
+except metadata.PackageNotFoundError:  # Run from the source folder
+    VERSION = "dev"
+HTTP = web.AppKey("http", aiohttp.ClientSession)
+PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modified")
+HOME = "_"  # /ws/_ : the call from the app's home screen
+NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
+
+
+def greeting_of(page_html: str) -> str:
+    """The page's own first words, from the profile it carries; lipa's default line otherwise."""
+    m = PAGE_JSON.search(page_html)
+    p = ((json.loads(m.group(1)) or {}).get("profile") or {}) if m else {}
+    name, assistant = p.get("name") or "the owner", p.get("assistantName") or "Lipa"
+    return (p.get("greeting") or "").strip() or f"Hi, I am {assistant}, {name}'s voice agent. How can I help?"
+
+
+class Loading:
+    """The listening and speaking models load (downloading them the first time) after the app is up, so the home page can show it getting ready."""
+
+    def __init__(self, ready: bool = False, cache: "Path | None" = None):
+        self.ready, self.step = ready, "" if ready else "Starting"
+        self.marker = cache / "models-ready" if cache else None  # Left after the first load: the models are on this computer
+        self.first_time = not ready and not (self.marker and self.marker.exists())
+
+    async def load(self, ear: Ear, mouth: Mouth) -> None:
+        try:
+            self.step = "Getting the ears ready"
+            await asyncio.to_thread(ear.load)
+            self.step = "Getting the mouth ready"
+            await asyncio.to_thread(mouth.load)
+            self.ready, self.step, self.first_time = True, "", False
+            if self.marker:
+                self.marker.touch()
+            print("Ready.", flush=True)
+        except Exception as e:
+            self.step = f"Couldn't get ready: {e}"
+            print(self.step, flush=True)
+
+
+def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | None" = None, brain_for=None,
+             loading: "Loading | None" = None, desktop: "Desktop | None" = None) -> web.Application:
+    greetings: dict[str, str] = {}
+    loading = loading or Loading(ready=True)
+    app = web.Application()
+
+    async def session(app):
+        app[HTTP] = aiohttp.ClientSession(auto_decompress=True)
+        yield
+        await app[HTTP].close()
+
+    def same_page(request: web.Request) -> bool:
+        """From this app's own pages, not another website open in the browser."""
+        host = request.headers.get("Host", "")
+        return request.headers.get("Origin") in (f"http://{host}", f"https://{host}")
+
+    def from_lipa(request: web.Request) -> bool:
+        """lipa's dashboard: the site set in Settings (any localhost origin while that site is a dev one)."""
+        origin, site = request.headers.get("Origin", ""), settings.site
+        return origin == site or origin.startswith(("http://localhost:", "http://127.0.0.1:")) and site.startswith("http://")
+
+    ui_dir = os.environ.get("LIPA_UI_DIR")  # While developing the app: the page from source, so a change needs only a reload
+
+    async def home(request: web.Request):
+        page = Path(ui_dir, "index.html") if ui_dir else resources.files(__package__).joinpath("ui/index.html")
+        return web.Response(text=page.read_text(), content_type="text/html", headers={"Cache-Control": "no-store"})
+
+    def described() -> dict:
+        player = desktop.app_player if desktop else None  # The app's player window; None outside the desktop app
+        return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "plays": settings.plays,
+                "play_in": settings.play_in,
+                "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
+                "smart": smart.available(),
+                "player": {"in_app": bool(player and player.in_app), "playing": bool(player and player.playing),
+                           "title": player.title if player else "", "muted": bool(player and player.muted)}}
+
+    async def get_settings(request: web.Request):
+        return web.json_response(described())
+
+    async def save_settings(request: web.Request):
+        if not same_page(request):
+            return web.json_response({"error": "Only this app can change its settings."}, status=403)
+        try:
+            settings.update(await request.json())
+        except (ValueError, TypeError) as e:
+            return web.json_response({"error": str(e)}, status=400)
+        if settings_path:
+            settings.save(settings_path)
+        return web.json_response(described())
+
+    async def player_control(request: web.Request):
+        """The home screen's player buttons: previous, pause, resume, next, mute, unmute."""
+        if not same_page(request):
+            return web.json_response({"error": "Only this app can do that."}, status=403)
+        name = (await request.json()).get("do")
+        if not desktop or not desktop.app_player or name not in SAID or not desktop.app_player.control(name):
+            return web.json_response({"error": "Nothing to control."}, status=400)
+        return web.json_response(described())
+
+    async def status(request: web.Request):
+        cors = {"Access-Control-Allow-Origin": request.headers["Origin"]} if from_lipa(request) else {}
+        return web.json_response({"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step}, headers=cors)
+
+    async def open_lipa(request: web.Request):
+        if not same_page(request):
+            return web.json_response({"error": "Only this app can do that."}, status=403)
+        webbrowser.open(f"https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent")
+        return web.json_response({"ok": True})
+
+    async def call(request: web.Request):
+        slug = request.match_info["slug"]
+        if not same_page(request):
+            return web.Response(status=403, text="Not from this page.")
+        ws = web.WebSocketResponse(heartbeat=20)
+        await ws.prepare(request)
+        if not loading.ready:
+            await ws.send_json({"type": "error", "code": "NOT_READY", "message": "Still getting ready. Try again in a minute."})
+            await ws.close()
+            return ws
+        if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
+            slug = settings.slug
+            if not slug:
+                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, desktop).run()
+                return ws
+        site = settings.site
+        if (site, slug) not in greetings:
+            async with request.app[HTTP].get(f"{site}/{slug}") as r:
+                greetings[site, slug] = greeting_of(await r.text())
+        brain = brain_for(slug) if brain_for else LipaChat(site, slug, request.app[HTTP])
+        await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, desktop).run()
+        return ws
+
+    async def passthrough(request: web.Request):
+        site = settings.site
+        headers = {k: v for k, v in request.headers.items() if k in ("Content-Type", "Cookie", "Accept", "If-None-Match")}
+        if request.method not in ("GET", "HEAD"):
+            headers["Origin"] = site  # The lipa site takes posts from its own pages, which this is
+        async with request.app[HTTP].request(request.method, f"{site}{request.rel_url}", headers=headers,
+                                               data=await request.read() or None, allow_redirects=False) as r:
+            out = web.StreamResponse(status=r.status, headers={k: v for k, v in r.headers.items() if k in PASS_HEADERS})
+            await out.prepare(request)
+            async for chunk in r.content.iter_any():  # Streamed: the text chat writes its answer as it comes
+                await out.write(chunk)
+            await out.write_eof()
+            return out
+
+    app.cleanup_ctx.append(session)
+    app.add_routes([web.get("/", home), web.get("/lipa-speech/settings", get_settings), web.post("/lipa-speech/settings", save_settings),
+                    web.post("/lipa-speech/player", player_control),
+                    web.post("/lipa-speech/open-lipa", open_lipa),
+                    web.get("/lipa-speech/status", status), web.get("/ws/{slug}", call), web.route("*", "/{tail:.*}", passthrough)])
+    return app
+
+
+def listen_to_app(player: "AppPlayer") -> None:
+    """Started by the desktop app: it tells us when its player window closes, and we stop when it goes away (its pipe to us
+    closes), even if it was killed."""
+    import sys
+    import threading
+
+    def watch():
+        for line in sys.stdin:
+            if line.strip() == "player-closed":
+                player.closed()
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def free_port(host: str, first: int, tries: int = 4) -> "int | None":
+    """The first port free from `first` on (another program may hold the usual one); None when none of them is."""
+    import socket
+    for port in range(first, first + tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, port))
+                return port
+            except OSError:
+                continue
+    return None
+
+
+def main() -> None:
+    in_app = bool(os.environ.get("LIPA_EXIT_WITH_STDIN"))  # Started by the desktop app
+    player = AppPlayer() if in_app else None
+    if in_app:
+        listen_to_app(player)
+    cache = Path(os.environ.get("SPEECH_CACHE", Path.home() / ".lipa-speech"))
+    path = cache / "settings.json"
+    settings = Settings.load(path, site=os.environ.get("LIPA_SITE", ""), slug=os.environ.get("LIPA_SLUG", ""),
+                             voice=os.environ.get("SPEECH_VOICE", ""))
+    host, wanted = os.environ.get("SPEECH_HOST", "127.0.0.1"), int(os.environ.get("SPEECH_PORT", "8045"))
+    port = free_port(host, wanted)
+    if port is None:  # The desktop app shows this line to the person
+        print(f"LIPA_ENGINE_ERROR=lipa.live desktop couldn't start: ports {wanted} to {wanted + 3} are all taken by other programs. "
+              "Close one of them, or restart the computer, and open lipa.live desktop again.", flush=True)
+        raise SystemExit(1)
+    print(f"LIPA_ENGINE_PORT={port}", flush=True)  # The desktop app opens this one
+    ear, mouth, loading = make_ear(cache), make_mouth(cache), Loading(cache=cache)
+    holder: dict = {}
+
+    def choose(key, value):  # Said by voice ("lyrics mode", "player mode"): kept in Settings too
+        settings.update({key: value})
+        settings.save(path)
+
+    desktop = Desktop(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], smart=smart.Smart(cache / "models") if smart.available() else None,
+                      player=player, plays=lambda: settings.plays, set_plays=lambda style: choose("plays", style),
+                      in_app=lambda: settings.play_in == "app", set_in_app=lambda on: choose("play_in", "app" if on else "browser"))
+    app = make_app(ear, mouth, settings, path, loading=loading, desktop=desktop)
+    holder["app"] = app
+
+    async def load_later(app):
+        task = asyncio.create_task(loading.load(ear, mouth))
+        yield
+        task.cancel()
+
+    app.cleanup_ctx.append(load_later)
+    print(f"lipa.live desktop on http://{host}:{port} (getting ready; the first time it downloads its speech models)", flush=True)
+    web.run_app(app, host=host, port=port, print=None)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The window only shows the engine's own pages; it needs no app commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
