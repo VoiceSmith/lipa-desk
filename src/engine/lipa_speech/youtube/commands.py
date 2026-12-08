@@ -21,19 +21,24 @@ import aiohttp
 HOME = "https://www.youtube.com"
 RESULTS = "https://www.youtube.com/results?search_query={}"
 WATCH = "https://www.youtube.com/watch?v={}"
-POLITE = re.compile(r"^(?:(?:hey|hi|ok|okay)\s+\w+[,!]?\s+)?(?:(?:please|can you|could you|would you|will you|would you mind|"
+POLITE = re.compile(r"^(?:(?:hey|hi|ok|okay)\s+lipa\b[,!]?\s*)?(?:(?:ok|okay|alright|all right|now|so|hey)\b[,!]?\s+)?"
+                    r"(?:(?:please|can you|could you|would you|will you|would you mind|"
                     r"i want to|i'd like to|i would like to|let's|lets)\s+)*", re.I)
 VAGUE = re.compile(r"^(?:it|that|this|them|again|a game|games|along|with|around|music)\b")  # "play it again": no song named
 VIDEO = re.compile(r'"videoId":"([\w-]{11})"')
 WAKE = re.compile(r"^\W*(?:hey\s+|ok\s+|okay\s+)?lipa\b[\s,.!:]*", re.I)  # "Lipa, what time do you open?" while music plays
 
-# Controls for what is playing, in the order they are tried. A bare "stop" is left alone: it may mean the call is over
+# Controls for what is playing, in the order they are tried. A bare "stop" only pauses while music plays (Desktop.handle):
+# otherwise it may mean the call is over. A bare "close" counts only said on its own, never among lyrics ("close to you").
+SHUT = r"(?:the\s+|this\s+)?(?:song|music|video|youtube|player|window)"
+CLOSE = rf"(?:close|quit|exit|shut(?:\s+down)?)\s+{SHUT}|turn\s+off\s+{SHUT}"  # "Stop ..." always only pauses
 MEDIA = r"(?:\s+(?:the\s+|this\s+)?(?:song|music|video|track|one|it|youtube|playback|playing))?"
 CONTROLS = [
+    ("close", rf"{CLOSE}|close(?:\s+it)?"),
     ("next", rf"(?:(?:play|go to|skip to)\s+)?(?:the\s+)?next{MEDIA}|skip{MEDIA}|next one"),
     ("previous", rf"(?:(?:play|go to|go back to)\s+)?(?:the\s+)?(?:previous|last|prior){MEDIA}|go back"),
     ("replay", rf"(?:play it again|replay{MEDIA}|restart{MEDIA}|start (?:it )?over|from the (?:start|beginning))"),
-    ("pause", rf"pause{MEDIA}|stop (?:the\s+|this\s+)?(?:song|music|video|track|playing|playback)|hold on"),
+    ("pause", rf"pause{MEDIA}|stop (?:the\s+|this\s+)?(?:song|music|video|track|playing|playback|youtube)|hold on"),
     ("resume", rf"resume{MEDIA}|unpause{MEDIA}|continue{MEDIA}|play|keep playing"),
     ("unmute", rf"unmute{MEDIA}|sound on"),
     ("mute", rf"mute{MEDIA}|sound off|silence"),
@@ -41,11 +46,14 @@ CONTROLS = [
     ("quieter", rf"(?:make it\s+)?(?:quieter|softer)|(?:turn)\s+(?:it|the\s+(?:music|volume|sound))\s+down|volume down|turn it down"),
 ]
 CONTROL_WHOLE = [(name, re.compile(rf"^(?:{p})$")) for name, p in CONTROLS]
-CONTROL_ANYWHERE = [(name, re.compile(rf"(?:^|[\s,.!?])(?:{p})(?:$|[\s,.!?])")) for name, p in CONTROLS if name != "resume"]
-SAID = {"next": "Next one.", "previous": "Going back.", "replay": "From the start.", "pause": "Paused.", "resume": "Playing.",
+CONTROL_ANYWHERE = [(name, re.compile(rf"(?:^|[\s,.!?])(?:{CLOSE if name == 'close' else p})(?:$|[\s,.!?])"))
+                    for name, p in CONTROLS if name != "resume"]
+STOP = re.compile(r"^stop(?:\s+(?:it|now|please|that))*$")
+SAID = {"close": "Closed YouTube.", "next": "Next one.", "previous": "Going back.", "replay": "From the start.", "pause": "Paused.", "resume": "Playing.",
         "mute": "Muted.", "unmute": "Sound on.", "louder": "Louder.", "quieter": "Quieter."}
 SEARCH_ADDS = {"music": " official video song", "lyrics": " lyrics"}  # What YouTube plays (Settings): added to the search
 NEEDS_APP = "I can do that in the lipa.live desktop app, where YouTube plays inside it."
+CLOSE_BROWSER = "That's playing in your browser: close its tab there. Say “player mode” and songs play in the app, where I can close them."
 IN_BROWSER = "That's playing in your browser, where I can't control it. Say “player mode” and songs play in the app, with controls."
 
 
@@ -175,6 +183,8 @@ class AppPlayer:
             self.playing = True
         elif name in ("mute", "unmute"):
             self.muted = name == "mute"
+        elif name == "close":
+            self.playing, self.title, self.muted = False, "", False
         self.send({"do": name})
         return True
 
@@ -214,8 +224,10 @@ class Desktop:
             woke = WAKE.match(text)
             if woke:
                 text = text[woke.end():]
+            elif STOP.match(clean(text)):  # "Stop": the music, while it plays
+                return SAID["pause"] if self.app_player.control("pause") else ""
             elif not understand(text):  # "play <another song>" still works; otherwise only a control, even among lyrics
-                name = control_of(clean(text), anywhere=True)
+                name = control_of(text.lower(), anywhere=True)  # As said: "okay close the song" keeps its "close"
                 return SAID[name] if name and self.app_player.control(name) else ""
         action = understand(text)
         if action is None and mode == "smart" and self.smart is not None:
@@ -232,6 +244,8 @@ class Desktop:
         if a.kind == "control":
             if self.controlled.control(a.target):
                 return SAID[a.target]
+            if a.target == "close":
+                return CLOSE_BROWSER if self.app_player else "It's playing in your browser: close its tab there."
             return IN_BROWSER if self.app_player else NEEDS_APP
         if a.kind == "mode" and a.target in ("app", "browser"):
             if not self.app_player:

@@ -149,6 +149,12 @@ fn start_playing(app: &AppHandle) {
 
 // What each control does on the YouTube page
 fn player_do(app: &AppHandle, name: &str) {
+    if name == "close" {  // Closing it stops the music; the engine hears "player-closed" as for the window's own close button
+        if let Some(w) = app.get_webview_window("player") {
+            let _ = w.destroy();
+        }
+        return;
+    }
     const YT: &str = "const yt = document.getElementById('movie_player'), v = document.querySelector('video'), api = yt && typeof yt.playVideo === 'function';";
     let js = match name {
         "pause" => "window.__lipaPaused = true; api ? yt.pauseVideo() : v && v.pause();",

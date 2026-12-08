@@ -117,6 +117,43 @@ class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await desk.handle("What time do you open?"))  # Paused: everything is heard again
 
 
+class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
+    def desk(self):
+        from lipa_speech.youtube.commands import AppPlayer
+        self.lines = []
+        self.player = AppPlayer(emit=self.lines.append)
+        return Desktop(mode=lambda: "rules", http=None, player=self.player)
+
+    def test_how_close_is_said(self):
+        for said in ["Stop", "Stop YouTube", "Stop the song", "Stop the music"]:
+            self.assertNotEqual(understand(said), Action("control", "close"), said)  # Stop only ever pauses
+        self.assertEqual(understand("Stop YouTube"), Action("control", "pause"))
+        for said in ["Close the song", "Close YouTube.", "Turn off the music", "Close it", "Close", "Quit the player",
+                     "OK close", "Okay, close the song", "Hey Lipa, close YouTube"]:
+            self.assertEqual(understand(said), Action("control", "close"), said)
+        self.assertIsNone(understand("What time do you close?"))  # For the agent
+
+    async def test_stop_pauses_and_close_closes_the_player(self):
+        desk = self.desk()
+        await desk.handle("Open YouTube")
+        self.assertEqual(await desk.handle("Stop."), "Paused.")
+        self.assertEqual(await desk.handle("Close YouTube"), "Closed YouTube.")
+        self.assertEqual(self.lines[-2:], ['LIPA_PLAYER {"do": "pause"}', 'LIPA_PLAYER {"do": "close"}'])
+        self.assertEqual((self.player.playing, self.player.title), (False, ""))
+        self.assertIsNone(await desk.handle("Stop"))  # Nothing playing: maybe the end of the call, for the agent
+
+    async def test_while_music_plays_close_works_among_words_but_lyrics_do_not_close_it(self):
+        desk = self.desk()
+        await desk.handle("Open YouTube")
+        self.assertEqual(await desk.handle("I'm so close to you, baby"), "")  # A lyric
+        self.assertTrue(self.player.playing)
+        self.assertEqual(await desk.handle("okay close the song please"), "Closed YouTube.")
+
+    async def test_in_the_browser_it_says_where_to_close_it(self):
+        desk = Desktop(mode=lambda: "rules", http=None, open_url=[].append)
+        self.assertIn("close its tab", await desk.handle("Close YouTube"))
+
+
 class PlayerModeTests(unittest.IsolatedAsyncioTestCase):
     def desk(self, mode="browser"):
         from lipa_speech.youtube.commands import AppPlayer
