@@ -2,7 +2,7 @@
   "name": "lipa-live-desktop",
   "private": true,
   "version": "0.2.0",
-  "license": "SEE LICENSE IN ../../LICENSE",
+  "license": "GPL-3.0-only",
   "scripts": {
     "tauri": "tauri",
     "icons": "tauri icon icon.png",

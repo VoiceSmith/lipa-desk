@@ -2,7 +2,7 @@
 name = "lipa-live-desktop"
 version = "0.2.0"
 description = "Talk to your lipa agent in English, with Whisper and Kokoro on your computer"
-license-file = "../../../LICENSE"
+license = "GPL-3.0-only"
 edition = "2021"
 
 [build-dependencies]

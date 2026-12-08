@@ -8,8 +8,8 @@ you speak -> Whisper (here) -> "play ..."?  yes -> YouTube
                                             no  -> your lipa agent (lipa.live chat) -> Kokoro (here) -> you hear the answer
 ```
 
-Free for personal and noncommercial use, with any lipa page. The source is public to read; changing it, sharing copies
-and commercial use are not allowed ([PolyForm Strict 1.0.0](LICENSE)). For anything else, contact [lipa.live](https://lipa.live).
+Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
+[TRADEMARKS.md](TRADEMARKS.md).
 
 ## Use it
 
@@ -21,6 +21,11 @@ It lives in the menu bar (tray): closing the window keeps it there; Quit stops i
 
 The installers aren't signed yet. On a Mac, the first time, right-click the app and choose Open. On Windows, choose
 More info, then Run anyway.
+
+## Answered on your computer
+
+"What time is it?", "What's the date today?" and "What day is it?" are answered at once, without your agent. Questions
+like "What time do you open?" still go to your agent.
 
 ## YouTube by voice
 
@@ -45,6 +50,7 @@ src/
   engine/lipa_speech/      the voice engine (Python)
     server.py              screens, settings, the lipa page, the voice socket; settings.py, ports.py
     models.py              downloads a model from models/models.json, once
+    basics.py              the time, the date, the day: answered here
     voice/                 ear.py (Whisper), mouth.py (Kokoro), turns.py (when you start and stop talking)
     agent/                 brain.py (your lipa agent's chat), call.py (one call: ear -> YouTube or agent -> mouth)
     youtube/               commands.py (the rules and the players), smart.py (the optional tiny model)
@@ -89,7 +95,10 @@ Tagging `v*` builds installers for all three systems on GitHub Actions (`.github
 
 ## Licences
 
-lipa.live desktop is under the [PolyForm Strict License 1.0.0](LICENSE): use it for any noncommercial purpose; no
-changes, no redistribution, no commercial use. The models and libraries it uses keep their own licences: Whisper (MIT), Kokoro-82M (Apache-2.0), kokoro-onnx (MIT), mlx / mlx-whisper (MIT),
+Copyright (C) 2026 lipa.live. lipa.live desktop is free software under the [GNU General Public License v3.0](LICENSE):
+you may use, study, share and change it, also commercially, as long as what you share stays under the GPL-3.0 with its
+source. The licence covers the code, not the lipa name or logo ([TRADEMARKS.md](TRADEMARKS.md)).
+
+The models and libraries it uses keep their own licences: Whisper (MIT), Kokoro-82M (Apache-2.0), kokoro-onnx (MIT), mlx / mlx-whisper (MIT),
 faster-whisper (MIT), Qwen2.5 0.5B (Apache-2.0) and Tauri (MIT/Apache-2.0). Kokoro's pronunciation uses espeak-ng
 (GPL-3.0), which the installers include; its source is at https://github.com/espeak-ng/espeak-ng.

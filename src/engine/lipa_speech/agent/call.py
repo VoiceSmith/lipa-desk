@@ -10,6 +10,7 @@ import time
 
 from aiohttp import web
 
+from .. import basics
 from ..ports import Brain, Ear, Mouth
 from ..voice.turns import Turns, pcm16_to_float
 
@@ -75,14 +76,16 @@ class Call:
         if not text:
             return
         done = await self.desktop.handle(text) if self.desktop else None
-        print(f"heard: {text!r} -> {'ignored (music)' if done == '' else 'YouTube' if done else 'agent'}", flush=True)
+        local = done is None and basics.answer(text)  # The time, the date: answered here (while music plays, after "Lipa, ...")
+        done = local or done
+        print(f"heard: {text!r} -> {'ignored (music)' if done == '' else 'here' if local else 'YouTube' if done else 'agent'}", flush=True)
         if done == "":  # The song playing, heard by the microphone: not words for anyone
             return
         await self.send({"type": "transcript", "role": "user", "text": text})
         await self.send({"type": "transcript_end"})
         if self.answering and not self.answering.done():
             self.answering.cancel()
-        if done:  # A desktop command ("open YouTube"): done here, said back, and not part of the conversation with the agent
+        if done:  # A desktop command ("open YouTube", "what time is it"): done here, said back, not part of the conversation with the agent
             self.answering = asyncio.create_task(self.say_all([done]))
             return
         self.history.append({"role": "user", "text": text})
