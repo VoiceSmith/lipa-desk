@@ -230,11 +230,14 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SettingsTests(unittest.TestCase):
-    def test_it_starts_with_the_computer_unless_turned_off(self):
+    def test_it_starts_at_login_in_the_menu_bar_unless_changed(self):
         s = Settings()
-        self.assertEqual(s.start_at_login, "on")
-        s.update({"start_at_login": "off"})
-        self.assertEqual(s.start_at_login, "off")
+        self.assertEqual(s.start_at_login, "tray")
+        for choice in ("window", "manual", "tray"):
+            s.update({"start_at_login": choice})
+            self.assertEqual(s.start_at_login, choice)
+        s.update({"start_at_login": "off"})  # Saved by 0.2.5
+        self.assertEqual(s.start_at_login, "manual")
         with self.assertRaises(ValueError):
             s.update({"start_at_login": "maybe"})
 

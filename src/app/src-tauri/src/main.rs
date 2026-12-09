@@ -24,6 +24,7 @@ const PORTS: std::ops::RangeInclusive<u16> = 8045..=8048;
 struct Engine {
     child: Mutex<Option<CommandChild>>,
     port: Mutex<Option<u16>>,
+    start: Mutex<String>, // When it starts by itself: "tray" (at login, in the menu bar), "window" (at login, shown) or "manual"
 }
 
 fn addr(port: u16) -> SocketAddr {
@@ -50,7 +51,7 @@ fn open_port(app: &AppHandle, port: u16) {
             }
             tokio_sleep(100).await;
         }
-        if opened_at_login() {
+        if opened_at_login() && *app.state::<Engine>().start.lock().unwrap() != "window" {
             go_home(&app);  // Ready behind the tray icon; the window shows when the person opens it
         } else {
             show(&app, true);
@@ -93,7 +94,8 @@ fn opened_at_login() -> bool {
     std::env::args().any(|a| a == AT_LOGIN)
 }
 
-// The engine says what Settings has ("Start with the computer", on unless turned off): make the login entry match.
+// The engine says what Settings has (Start: at login in the menu bar, at login with the window, or only when opened):
+// make the login entry match. Starting at login, the window shows only for "window".
 // Only in installed apps: a development build would register itself, from its build folder.
 fn start_at_login(app: &AppHandle, on: bool) {
     if cfg!(debug_assertions) {
@@ -254,8 +256,9 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
                         open_port(&app, port);
                     } else if let Some(order) = line.trim().strip_prefix("LIPA_PLAYER ") {
                         player_order(&app, order);
-                    } else if let Some(on) = line.trim().strip_prefix("LIPA_AUTOSTART=") {
-                        start_at_login(&app, on == "on");
+                    } else if let Some(start) = line.trim().strip_prefix("LIPA_AUTOSTART=") {
+                        *app.state::<Engine>().start.lock().unwrap() = start.to_string();
+                        start_at_login(&app, start != "manual");
                     } else if line.trim() == "LIPA_TALK" {
                         talk_now(&app);
                     } else if let Some(problem) = line.trim().strip_prefix("LIPA_ENGINE_ERROR=") {

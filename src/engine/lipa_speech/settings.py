@@ -7,7 +7,8 @@ from pathlib import Path
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
 COMMANDS = ("off", "rules", "smart")
 PLAYS = ("video", "music", "lyrics")  # What YouTube plays: anything as asked, songs as their official video, songs as lyrics videos
-ON_OFF = ("on", "off")
+STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it
+OLD_STARTS = {"on": "tray", "off": "manual"}  # Saved by 0.2.5
 PLAY_IN = ("browser", "app")  # Where YouTube opens: the browser, or the desktop app's own player (controls by voice and buttons)  # YouTube by voice: none, fixed phrasings only, or with the tiny model for the rest
 
 
@@ -19,7 +20,7 @@ class Settings:
     commands: str = "rules"
     plays: str = "video"
     play_in: str = "browser"
-    start_at_login: str = "on"       # The desktop app opens by itself when the computer starts (quietly, in the menu bar)
+    start_at_login: str = "tray"     # The desktop app starts by itself at login: quietly in the menu bar, with its window, or not
     agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
 
     def update(self, changes: dict) -> None:
@@ -34,8 +35,9 @@ class Settings:
         voice, commands = changes.get("voice", self.voice), changes.get("commands", self.commands)
         plays, play_in = changes.get("plays", self.plays), changes.get("play_in", self.play_in)
         start_at_login = changes.get("start_at_login", self.start_at_login)
-        if start_at_login not in ON_OFF:
-            raise ValueError("Start with the computer is on or off")
+        start_at_login = OLD_STARTS.get(start_at_login, start_at_login)
+        if start_at_login not in STARTS:
+            raise ValueError(f"Start is one of: {', '.join(STARTS)}")
         if plays not in PLAYS:
             raise ValueError(f"YouTube plays one of: {', '.join(PLAYS)}")
         if not re.match(r"^https?://[\w.-]+(:\d+)?$", site):

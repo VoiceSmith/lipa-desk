@@ -129,8 +129,11 @@
       <label for="voice">Voice</label>
       <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
       <div id="loginRow" hidden>
-        <label for="atLogin">Start with the computer</label>
-        <select id="atLogin" data-save="start_at_login"><option value="on">On: ready in the menu bar when you log in</option><option value="off">Off</option></select>
+        <label for="atLogin">Start</label>
+        <select id="atLogin" data-save="start_at_login">
+          <option value="tray">On system start</option>
+          <option value="manual">Manually</option>
+        </select>
       </div>
       <div class="msg" id="savedTalk" style="margin-top:8px"></div>
     </div>
@@ -185,7 +188,7 @@ async function look() {
     $('commands').querySelector('[value=smart]').disabled = !s.smart;
   }
   if (!document.activeElement?.dataset?.save) {  // Also changed by voice
-    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in; $('atLogin').value = s.start_at_login;
+    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in; $('atLogin').value = s.start_at_login === 'manual' ? 'manual' : 'tray';  // Default: on system start
   }
   $('version').textContent = s.version;
   const failed = s.step.startsWith("Couldn't");
