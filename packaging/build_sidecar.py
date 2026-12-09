@@ -21,7 +21,7 @@ MAC_ARM = sys.platform == "darwin" and platform.machine() == "arm64"
 
 def run(*args, **kw) -> str:
     print("+", " ".join(str(a) for a in args), flush=True)
-    return subprocess.run([str(a) for a in args], check=True, text=True, **kw).stdout or ""
+    return subprocess.run([str(a) for a in args], check=True, encoding="utf-8", errors="replace", **kw).stdout or ""
 
 
 def target() -> str:

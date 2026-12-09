@@ -44,7 +44,7 @@ def python_part() -> list:
 def rust_part(tauri: Path) -> list:
     try:
         meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked"], cwd=tauri, capture_output=True,
-                                         check=True, text=True).stdout)
+                                         check=True, encoding="utf-8").stdout)  # Not the Windows code page
     except (OSError, subprocess.CalledProcessError) as e:
         return [f"(Rust crates could not be listed here: {e})"]
     out = []
