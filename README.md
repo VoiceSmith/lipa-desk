@@ -96,6 +96,7 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 
 | Version | What's new | Downloads |
 |---|---|---|
+| 0.2.5 | Starts with the computer, quietly in the menu bar (Settings: Start with the computer) | source only |
 | 0.2.4 | Renamed lipa.live desk; connect it to your page from the lipa dashboard (Integrations), Talk now, and disconnect in the app | source only |
 | **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) · [.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) · [.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
 | 0.2.2 | "Stop" pauses; "Close" closes the player; a close button on the player | source only |
