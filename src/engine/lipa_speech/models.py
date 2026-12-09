@@ -31,3 +31,11 @@ def fetch(name: str, folder: Path) -> Path:
             part.rename(target / file)
     (target / ".complete").touch()
     return target
+
+
+def described(name: str, folder: "Path | None") -> dict:
+    """One model for the Settings page: what it is, where it comes from, and whether it is on this computer yet."""
+    spec = manifest().get(name, {})
+    return {"id": name, "name": spec.get("name", name), "what": spec.get("what", ""), "license": spec.get("license", ""),
+            "official": spec.get("official", ""), "size_mb": spec.get("size_mb"), "default": True,
+            "downloaded": bool(folder and (folder / name / ".complete").exists())}

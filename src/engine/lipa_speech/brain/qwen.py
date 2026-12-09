@@ -1,6 +1,7 @@
-"""The tiny model for YouTube commands the rules miss ("put some jazz on", "I want to watch something about volcanoes").
+"""The Qwen brain's model, for what the rules miss ("put some jazz on", "I want to watch something about volcanoes").
 
-Qwen2.5 0.5B Instruct (about 0.3 GB, Apache-2.0), on Apple Silicon through mlx-lm: install with the [smart] extra.
+Qwen2.5 0.5B Instruct (about 0.3 GB, Apache-2.0), on Apple Silicon through mlx-lm (the [smart] extra). It downloads once,
+when it is chosen in Settings.
 It is only asked when the sentence sounds like something for the computer (CUES), so questions for the lipa agent never wait
 on it. It only names an action; commands.py checks it and does it.
 """
@@ -11,7 +12,7 @@ import re
 from pathlib import Path
 
 from ..models import fetch
-from .commands import Action
+from ..youtube.commands import Action
 
 CUES = re.compile(r"\b(youtube|song|songs|music|play|playlist|video|videos|watch|listen|put on)\b", re.I)
 PROMPT = """You turn a spoken request into one YouTube action, as JSON.
@@ -30,9 +31,27 @@ Request: what time do you close on Sunday
 Request: """
 
 
-class Smart:
+class Qwen:
+    """Fits ports.Brain. state: off, loading (downloading the first time), ready, failed."""
+
+    name, MODEL = "Qwen2.5 0.5B", "qwen"  # models/models.json
+
     def __init__(self, models: Path):
         self.models, self.model, self.lock = models, None, asyncio.Lock()
+        self.state, self.error = "off", ""
+
+    async def prepare(self) -> bool:
+        """Downloads the model the first time and loads it; True once it is ready."""
+        async with self.lock:
+            if self.model is None:
+                self.state, self.error = "loading", ""
+                try:
+                    await asyncio.to_thread(self.load)
+                except Exception as e:  # No internet for the first download, a full disk...
+                    self.state, self.error = "failed", str(e) or type(e).__name__
+                    return False
+            self.state = "ready"
+            return True
 
     def load(self) -> None:
         from mlx_lm import load  # The [smart] extra
@@ -47,9 +66,9 @@ class Smart:
     async def understand(self, text: str) -> "Action | None":
         if not CUES.search(text):
             return None
+        if not await self.prepare():
+            return None
         async with self.lock:
-            if self.model is None:
-                await asyncio.to_thread(self.load)
             out = await asyncio.to_thread(self.ask, text)
         return parse(out)
 

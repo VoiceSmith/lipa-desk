@@ -15,6 +15,8 @@ NO_SPEECH = 0.6  # A segment Whisper itself thinks is probably not speech
 
 
 class MlxWhisper:
+    MODEL = "whisper-mac"  # models/models.json
+
     def __init__(self, cache: Path):
         self.models, self.repo, self._mlx = cache / "models", "", None
 
@@ -33,6 +35,8 @@ class MlxWhisper:
 
 
 class FasterWhisper:
+    MODEL = "whisper-cpu"
+
     def __init__(self, cache: Path):
         self.models, self._model = cache / "models", None
 

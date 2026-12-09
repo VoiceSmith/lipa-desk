@@ -1,1 +1,1 @@
-"""YouTube by voice: the rules (commands) and the optional tiny model (smart)."""
+"""YouTube by voice: what to do once the brain (brain/) has understood a command, and the players it opens."""

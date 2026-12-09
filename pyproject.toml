@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lipa-speech"
-version = "0.2.7"
+version = "0.2.8"
 description = "lipa desk: talk to a lipa agent in English, with Whisper and Kokoro on your computer, plus desktop commands"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -21,7 +21,10 @@ lipa-speech = "lipa_speech.server:main"
 
 [tool.setuptools]
 package-dir = {"" = "src/engine"}
-packages = ["lipa_speech", "lipa_speech.voice", "lipa_speech.agent", "lipa_speech.youtube"]
+
+[tool.setuptools.packages.find]  # Every folder under lipa_speech, so a new one (brain/, agents...) is never left out
+where = ["src/engine"]
+include = ["lipa_speech*"]
 
 [tool.setuptools.package-data]
 lipa_speech = ["ui/*.html"]

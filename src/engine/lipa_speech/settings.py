@@ -5,7 +5,8 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
-COMMANDS = ("off", "rules", "smart")
+COMMANDS = ("off", "rules")
+BRAINS = ("rules", "qwen")  # Settings' Brain: simple rules, or the small Qwen model on this computer
 PLAYS = ("video", "music", "lyrics")  # What YouTube plays: anything as asked, songs as their official video, songs as lyrics videos
 STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it
 OLD_STARTS = {"on": "tray", "off": "manual"}  # Saved by 0.2.5
@@ -18,6 +19,7 @@ class Settings:
     slug: str = ""                   # The lipa page to talk to (lipa.live/{slug})
     voice: str = "female"            # or "male"
     commands: str = "rules"
+    brain: str = "rules"
     plays: str = "video"
     play_in: str = "browser"
     start_at_login: str = "tray"     # The desktop app starts by itself at login: quietly in the menu bar, with its window, or not
@@ -33,6 +35,11 @@ class Settings:
         slug = slug.lower()
         agent = str(changes.get("agent", self.agent if slug == self.slug else "")).strip()[:60]  # Another page: its own name
         voice, commands = changes.get("voice", self.voice), changes.get("commands", self.commands)
+        brain = changes.get("brain", self.brain)
+        if commands == "smart":  # Saved before the Brain setting: "understand more ways of saying it" is now the Qwen brain
+            commands, brain = "rules", "qwen"
+        if brain not in BRAINS:
+            raise ValueError(f"Brain is one of: {', '.join(BRAINS)}")
         plays, play_in = changes.get("plays", self.plays), changes.get("play_in", self.play_in)
         start_at_login = changes.get("start_at_login", self.start_at_login)
         start_at_login = OLD_STARTS.get(start_at_login, start_at_login)
@@ -51,6 +58,7 @@ class Settings:
         if play_in not in PLAY_IN:
             raise ValueError("YouTube opens in the browser or the app's player")
         self.site, self.slug, self.voice, self.commands, self.plays, self.play_in = site, slug, voice, commands, plays, play_in
+        self.brain = brain
         self.agent = agent if slug else ""
         self.start_at_login = start_at_login
 

@@ -93,6 +93,21 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
         await self.site.close()
 
+    async def test_settings_show_the_engines_parts(self):
+        parts = (await (await self.client.get("/lipa-speech/settings")).json())["parts"]
+        self.assertTrue(parts["connected"]["name"].endswith("/cafe"))  # Only connected, lipa.live answers questions
+        self.assertIsNone(parts["ears"])  # A fake ear names no model
+        self.assertEqual(parts["brain"]["chosen"], "rules")
+        self.assertEqual(parts["brain"]["qwen"]["name"], "Qwen2.5 0.5B")
+        self.assertFalse(parts["brain"]["qwen"]["possible"])  # No desktop here: Qwen can't be chosen
+        r = await self.client.post("/lipa-speech/settings", json={"brain": "qwen"}, headers={"Origin": f"http://{self.client.host}:{self.client.port}"})
+        self.assertEqual(r.status, 400)
+
+    def test_each_model_is_described_from_the_models_list(self):
+        from lipa_speech import models
+        ears = models.described("whisper-mac", None)
+        self.assertEqual((ears["name"], ears["license"], ears["downloaded"], ears["default"]), ("Whisper small", "MIT", False, True))
+
     async def test_the_page_and_its_chat_pass_through_unchanged(self):
         r = await self.client.get("/cafe")
         self.assertEqual(await r.text(), PAGE)

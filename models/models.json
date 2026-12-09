@@ -1,6 +1,7 @@
 {
   "_about": "Every model lipa desk uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads.",
   "whisper-mac": {
+    "name": "Whisper small",
     "what": "Ears on an Apple Silicon Mac: Whisper small, English, for the GPU (mlx)",
     "official": "https://huggingface.co/openai/whisper-small",
     "license": "MIT",
@@ -8,6 +9,7 @@
     "size_mb": 480
   },
   "whisper-cpu": {
+    "name": "Whisper small.en",
     "what": "Ears on Windows, Linux and Intel Macs: Whisper small.en for the CPU (faster-whisper)",
     "official": "https://huggingface.co/openai/whisper-small.en",
     "license": "MIT",
@@ -15,6 +17,7 @@
     "size_mb": 480
   },
   "kokoro": {
+    "name": "Kokoro-82M",
     "what": "Mouth: Kokoro-82M, a small natural English voice, as ONNX (kokoro-onnx)",
     "official": "https://huggingface.co/hexgrad/Kokoro-82M",
     "license": "Apache-2.0",
@@ -25,6 +28,7 @@
     "size_mb": 115
   },
   "qwen": {
+    "name": "Qwen2.5 0.5B",
     "what": "Optional tiny model for YouTube phrasings the rules miss: Qwen2.5 0.5B Instruct, 4-bit (mlx, Apple Silicon)",
     "official": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
     "license": "Apache-2.0",

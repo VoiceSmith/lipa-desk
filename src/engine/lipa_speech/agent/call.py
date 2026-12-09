@@ -11,7 +11,7 @@ import time
 from aiohttp import web
 
 from .. import basics
-from ..ports import Brain, Ear, Mouth
+from ..ports import Chat, Ear, Mouth
 from ..voice.turns import Turns, pcm16_to_float
 
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
@@ -36,9 +36,9 @@ def next_piece(text: str, first: bool) -> str:
 
 
 class Call:
-    def __init__(self, ws: web.WebSocketResponse, ear: Ear, mouth: Mouth, brain: Brain, greeting: str, voice: str = "female",
+    def __init__(self, ws: web.WebSocketResponse, ear: Ear, mouth: Mouth, chat: Chat, greeting: str, voice: str = "female",
                  desktop=None):
-        self.ws, self.ear, self.mouth, self.brain, self.desktop = ws, ear, mouth, brain, desktop  # desktop: desktop.Desktop or None
+        self.ws, self.ear, self.mouth, self.chat, self.desktop = ws, ear, mouth, chat, desktop  # desktop: desktop.Desktop or None
         self.greeting, self.voice = greeting, voice
         self.turns = Turns()
         self.history: list[dict] = [{"role": "assistant", "text": greeting}]  # What lipa.live's chat sees: it knows it greeted
@@ -104,7 +104,7 @@ class Call:
         buffer, first, finished = "", True, False
         try:
             try:
-                async for piece in self.brain.reply(self.history[-20:]):
+                async for piece in self.chat.reply(self.history[-20:]):
                     finished = finished or ENDED in piece
                     buffer += piece.replace(ENDED, "")
                     while (part := next_piece(buffer, first)):

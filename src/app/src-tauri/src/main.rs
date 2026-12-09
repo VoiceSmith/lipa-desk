@@ -1,5 +1,5 @@
-// lipa desk: the desktop app. A small window and a tray icon around the voice engine (engine/, bundled as the
-// "lipa-engine" sidecar). The engine serves every screen on http://127.0.0.1:<port> (Settings, Talk, the lipa page) and does
+// lipa desk: the desktop app. A small window and a tray icon around the voice engine (src/engine, built into the
+// folder engine/ inside the app). The engine serves every screen on http://127.0.0.1:<port> (Settings, Talk, the lipa page) and does
 // the listening and speaking; this shell starts it, shows it, and stops it when the app quits.
 // The engine takes port 8045, or the next free one up to 8048, and says which (LIPA_ENGINE_PORT=...): the window follows it.
 // YouTube plays in the app's own player window: the engine asks for it (LIPA_PLAYER {"open": url} / {"do": "pause"}), and is told
@@ -236,7 +236,9 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     // LIPA_EXIT_WITH_STDIN: the engine stops by itself when this app goes away, even if it is killed
-    let command = app.shell().sidecar("lipa-engine").map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    // The engine is a folder inside the app (engine/: lipa-engine and its libraries), so it starts without unpacking
+    let exe = if cfg!(windows) { "lipa-engine.exe" } else { "lipa-engine" };
+    let command = app.shell().command(app.path().resource_dir()?.join("engine").join(exe));
     let command = command.env("LIPA_EXIT_WITH_STDIN", "1");
     // While developing: the engine reads its page from source, so a UI change needs only a reload (no engine rebuild)
     #[cfg(debug_assertions)]

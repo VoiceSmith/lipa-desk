@@ -1,7 +1,7 @@
 """The lipa desk engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
 
   GET  /                        the app's home: Talk, Music and Focus
-  GET  /lipa-speech/settings    {site, slug, voice, commands, plays, play_in, ready, step, version, smart, player}
+  GET  /lipa-speech/settings    {site, slug, voice, commands, brain, plays, play_in, ready, step, version, parts, player}
   POST /lipa-speech/settings    from the home page only: saves to ~/.lipa-speech/settings.json
   POST /lipa-speech/player      from the home page only: {"do": "pause" | "resume" | "next" | ...} for the app's player window
   POST /lipa-speech/open-lipa   from the home page only: opens lipa.live in the browser (build your own agent)
@@ -27,15 +27,15 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-from .agent.brain import LipaChat, NoAgent
+from .agent.chat import LipaChat, NoAgent
 from .agent.call import Call
-from . import api
+from . import api, models
 from .youtube.commands import SAID, AppPlayer, Desktop
 from .voice.ear import make_ear
 from .voice.mouth import make_mouth
 from .ports import Ear, Mouth
 from .settings import Settings
-from .youtube import smart
+from .brain import make_brains
 
 PAGE_JSON = re.compile(r'<script[^>]*id="lipa-page"[^>]*>(.*?)</script>', re.S)
 try:
@@ -80,7 +80,8 @@ class Loading:
 
 
 def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | None" = None, brain_for=None,
-             loading: "Loading | None" = None, desktop: "Desktop | None" = None) -> web.Application:
+             loading: "Loading | None" = None, desktop: "Desktop | None" = None, brains: "dict | None" = None) -> web.Application:
+    brains = brains or {}  # The brains this computer can run (brain/make_brains), by their Settings name
     greetings: dict[str, str] = {}
     loading = loading or Loading(ready=True)
     app = web.Application()
@@ -108,13 +109,38 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     talks = [0]  # How many times lipa's "Talk now" asked: the app's screen starts a call when it goes up
 
+    def brain() -> dict:
+        """Settings' Brain: simple rules, or Qwen, which downloads once when chosen and then understands instead."""
+        qwen = brains.get("qwen")
+        return {"chosen": settings.brain, "qwen": {**models.described("qwen", getattr(ear, "models", None)),
+                                                   "possible": qwen is not None,  # Apple Silicon Macs (mlx) for now
+                                                   "state": qwen.state if qwen else "off", "error": qwen.error if qwen else ""}}
+
+    def think() -> None:
+        """Gets the chosen brain ready in the background: a model downloads the first time, then loads."""
+        chosen = brains.get(settings.brain)
+        if chosen and chosen.state in ("off", "failed"):
+            asyncio.get_running_loop().create_task(chosen.prepare())
+
+    def parts() -> dict:
+        """The engine's parts for the Settings page: ears, mouth and brain run on this computer (the brain: rules, and the
+        small model when it is installed); only when lipa.live is connected does your lipa agent answer questions, online."""
+        def model(part):
+            name = getattr(part, "MODEL", None)
+            return models.described(name, getattr(part, "models", None)) if name else None
+        connected = {"name": settings.agent or f"{settings.site.replace('https://', '')}/{settings.slug}",
+                     "site": settings.site} if settings.slug else None
+        return {"ears": model(ear), "mouth": model(mouth),
+                "brain": brain(),
+                "connected": connected}
+
     def described() -> dict:
         player = desktop.app_player if desktop else None  # The app's player window; None outside the desktop app
-        return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "plays": settings.plays,
+        return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "brain": settings.brain, "plays": settings.plays,
                 "play_in": settings.play_in, "agent": settings.agent, "talks": talks[0],
                 "start_at_login": settings.start_at_login,
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
-                "smart": smart.available(),
+                "parts": parts(),
                 "player": {"in_app": bool(player and player.in_app), "playing": bool(player and player.playing),
                            "title": player.title if player else "", "muted": bool(player and player.muted)}}
 
@@ -126,9 +152,12 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             return web.json_response({"error": "Only this app can change its settings."}, status=403)
         try:
             changes = await request.json()
+            if "brain" in changes and changes["brain"] not in brains and changes["brain"] != "rules":
+                raise ValueError("Qwen runs on Macs with Apple Silicon for now.")
             settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
+        think()
         if "start_at_login" in changes:
             print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # The desktop app turns it on or off
         if settings_path:
@@ -324,14 +353,18 @@ def main() -> None:
         settings.update({key: value})
         settings.save(path)
 
-    desktop = Desktop(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], smart=smart.Smart(cache / "models") if smart.available() else None,
+    brains = make_brains(cache / "models")  # Settings' Brain: simple rules, or Qwen where it runs
+    desktop = Desktop(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], brain=lambda: brains.get(settings.brain, brains["rules"]),
                       player=player, plays=lambda: settings.plays, set_plays=lambda style: choose("plays", style),
                       in_app=lambda: settings.play_in == "app", set_in_app=lambda on: choose("play_in", "app" if on else "browser"))
-    app = make_app(ear, mouth, settings, path, loading=loading, desktop=desktop)
+    app = make_app(ear, mouth, settings, path, loading=loading, desktop=desktop, brains=brains)
     holder["app"] = app
 
     async def load_later(app):
-        task = asyncio.create_task(loading.load(ear, mouth))
+        async def ready():
+            await loading.load(ear, mouth)
+            await brains.get(settings.brain, brains["rules"]).prepare()  # A model chosen before gets ready too
+        task = asyncio.create_task(ready())
         yield
         task.cancel()
 

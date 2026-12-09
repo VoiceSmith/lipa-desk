@@ -9,7 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from lipa_speech.youtube.commands import NEEDS_APP, Action, Desktop, understand
 from lipa_speech.server import make_app
 from lipa_speech.settings import Settings
-from lipa_speech.youtube.smart import parse
+from lipa_speech.brain.qwen import parse
 from test_speech import PAGE, SPEECH, FakeBrain, FakeEar, FakeMouth
 
 
@@ -230,6 +230,17 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_the_brain_is_simple_rules_unless_qwen_is_chosen(self):
+        s = Settings()
+        self.assertEqual(s.brain, "rules")
+        s.update({"brain": "qwen"})
+        self.assertEqual(s.brain, "qwen")
+        with self.assertRaises(ValueError):
+            s.update({"brain": "gpt"})
+        old = Settings(commands="smart")  # Saved before the Brain setting
+        old.update({})
+        self.assertEqual((old.commands, old.brain), ("rules", "qwen"))
+
     def test_it_starts_at_login_in_the_menu_bar_unless_changed(self):
         s = Settings()
         self.assertEqual(s.start_at_login, "tray")
@@ -353,3 +364,46 @@ class HomeTalkTests(AppTests):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BrainTests(unittest.IsolatedAsyncioTestCase):
+    """Brains are interchangeable (ports.Brain): simple rules by default, or the rules first and a model for what they miss."""
+
+    async def test_simple_rules_are_ready_and_understand_commands(self):
+        from lipa_speech.brain import Rules
+        rules = Rules()
+        self.assertTrue(await rules.prepare())
+        self.assertEqual((await rules.understand("play lo-fi jazz")).target, "lo-fi jazz")
+        self.assertIsNone(await rules.understand("are you open on sunday"))
+
+    async def test_the_model_is_asked_only_what_the_rules_miss(self):
+        from lipa_speech.brain import Rules, RulesThenModel
+        from lipa_speech.youtube.commands import Action
+
+        class Model:
+            name, state, error, asked = "Fake", "ready", "", []
+
+            async def prepare(self):
+                return True
+
+            async def understand(self, text):
+                self.asked.append(text)
+                return Action("play", "jazz")
+
+        model = Model()
+        brain = RulesThenModel(Rules(), model)
+        self.assertEqual((await brain.understand("pause")).target, "pause")
+        self.assertEqual((await brain.understand("put some jazz on")).target, "jazz")
+        self.assertEqual(model.asked, ["put some jazz on"])
+
+    async def test_youtube_does_what_the_chosen_brain_understood(self):
+        from lipa_speech.youtube.commands import Action
+
+        class Brain:
+            async def understand(self, text):
+                return Action("open")
+
+        opened = []
+        desk = Desktop(mode=lambda: "rules", http=None, brain=lambda: Brain(), open_url=opened.append)
+        self.assertEqual(await desk.handle("anything at all"), "Opening YouTube.")
+        self.assertEqual(opened, ["https://www.youtube.com"])

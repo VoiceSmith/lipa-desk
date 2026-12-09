@@ -10,6 +10,8 @@ VOICES = {"female": "af_heart", "male": "am_michael"}
 
 
 class Kokoro:
+    MODEL = "kokoro"  # models/models.json
+
     def __init__(self, cache: Path):
         self.models, self._k = cache / "models", None
 

@@ -1,7 +1,10 @@
-"""Builds the engine (src/engine) as one program for the desktop app (Tauri's sidecar), on Mac, Windows or Linux:
-src/app/src-tauri/binaries/lipa-engine-<target>[.exe], plus the licences that ship inside the installer.
+"""Builds the engine (src/engine) for the desktop app, on Mac, Windows or Linux: the folder src/app/src-tauri/engine/
+(lipa-engine[.exe] and its libraries), which the installer carries as it is, plus the licences that ship inside it.
 
-  python3 packaging/build_sidecar.py      (Apple Silicon gets the mac extra, other computers cpu)
+A folder, not one packed file: a packed file unpacks itself (about 750 MB) into a temporary folder on every start, which
+is slow, and stays there whenever the engine is stopped rather than exiting by itself.
+
+  python3 packaging/build_sidecar.py      (Apple Silicon gets the mac and smart extras, other computers cpu)
 
 The models are not in it: the app downloads them on first start (models/models.json, which is bundled).
 """
@@ -24,39 +27,34 @@ def run(*args, **kw) -> str:
     return subprocess.run([str(a) for a in args], check=True, encoding="utf-8", errors="replace", **kw).stdout or ""
 
 
-def target() -> str:
-    try:
-        out = run("rustc", "-vV", capture_output=True)
-        return next(line.split(": ", 1)[1] for line in out.splitlines() if line.startswith("host: "))
-    except (OSError, subprocess.CalledProcessError, StopIteration):
-        return "aarch64-apple-darwin" if MAC_ARM else f"{platform.machine()}-unknown"  # No Rust yet
-
-
 def main() -> None:
     folder = ROOT / ".build-venv"
     if not folder.exists():
         venv.create(folder, with_pip=True)
     py = folder / ("Scripts/python.exe" if WINDOWS else "bin/python")
-    extra = "mac" if MAC_ARM else "cpu"
+    extra = "mac,smart" if MAC_ARM else "cpu"  # smart: the Qwen brain (mlx-lm), Apple Silicon only
     run(py, "-m", "pip", "install", "-q", "--disable-pip-version-check", f"{ROOT}[{extra}]", "pyinstaller")
 
     collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime"]
-    collect += ["mlx", "mlx_whisper"] if MAC_ARM else ["faster_whisper", "ctranslate2"]
+    collect += ["mlx", "mlx_whisper", "mlx_lm"] if MAC_ARM else ["faster_whisper", "ctranslate2"]
     flags = [x for name in collect for x in ("--collect-all", name)]
     if MAC_ARM:  # mlx's own libraries look for libjaccl two folders up: put a copy where the bundle looks
         mlx = run(py, "-c", "import importlib.util as u; print(u.find_spec('mlx').submodule_search_locations[0])",
                   capture_output=True).strip()
         flags += ["--add-binary", f"{mlx}/lib/libjaccl.dylib{os.pathsep}."]
     build = ROOT / "build"
-    run(py, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "lipa-engine", "--collect-data", "lipa_speech", *flags,
+    run(py, "-m", "PyInstaller", "--noconfirm", "--onedir", "--name", "lipa-engine", "--collect-data", "lipa_speech", *flags,
         "--copy-metadata", "lipa-speech", "--add-data", f"{ROOT / 'models' / 'models.json'}{os.pathsep}lipa_speech",
         "--exclude-module", "torch", "--exclude-module", "tensorboard",
         "--distpath", ROOT / "dist", "--workpath", build, "--specpath", build, ROOT / "packaging" / "entry.py", cwd=ROOT)
 
-    exe = ".exe" if WINDOWS else ""
-    out = TAURI / "binaries" / f"lipa-engine-{target()}{exe}"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "dist" / f"lipa-engine{exe}", out)
+    out = TAURI / "engine"
+    shutil.rmtree(out, ignore_errors=True)
+    # Real files, not links: the installer copies links as separate files, which would leave libmlx.dylib in two places
+    shutil.copytree(ROOT / "dist" / "lipa-engine", out, symlinks=False)
+    if MAC_ARM:  # mlx finds its GPU kernels next to libmlx.dylib; without them it rebuilds them all on every start
+        shutil.copy2(out / "_internal" / "mlx" / "lib" / "mlx.metallib", out / "_internal" / "mlx.metallib")
+    shutil.rmtree(TAURI / "binaries", ignore_errors=True)  # The packed engine of earlier versions
     print(f"Built {out}", flush=True)
 
     # The licences that ship inside the installer: ours, and every bundled library's (needs cargo for the Rust part)

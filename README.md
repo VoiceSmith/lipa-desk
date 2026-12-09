@@ -92,6 +92,7 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 
 | Version | What's new | Downloads |
 |---|---|---|
+| 0.2.8 | Settings: choose the brain (simple rules, or Qwen2.5 0.5B on Apple Silicon, downloaded when chosen); starts much faster and leaves no temporary files | source only |
 | 0.2.7 | Renamed lipa desk (lipa links to lipa.live); settings under the microphone; the lipa.live card opens from a button | source only |
 | 0.2.6 | Start setting: On system start (default) or Manually | source only |
 | 0.2.5 | Starts with the computer, quietly in the menu bar (Settings: Start) | source only |
@@ -108,12 +109,14 @@ Every version's source is under [Tags](https://github.com/VoiceSmith/lipa-desk/t
 ```
 src/
   engine/lipa_speech/      the voice engine (Python)
-    server.py              screens, settings, the lipa page, the voice socket; settings.py, ports.py
+    server.py              screens, settings, the lipa page, the voice socket; settings.py
     models.py              downloads a model from models/models.json, once
     basics.py              the time, the date, the day: answered here
+    ports.py               the parts every backend fits: Ear, Mouth, Brain (and Chat, a connected lipa agent)
     voice/                 ear.py (speech to text), mouth.py (text to speech), turns.py (when you start and stop talking)
-    agent/                 brain.py (your lipa agent's chat), call.py (one call: ear -> YouTube or agent -> mouth)
-    youtube/               commands.py (the rules and the players), smart.py (the optional small model)
+    brain/                 understands what you say: rules.py (simple rules, the default), qwen.py (the small Qwen model)
+    agent/                 chat.py (a connected lipa agent's chat), call.py (one call: ear -> brain -> YouTube or agent -> mouth)
+    youtube/               commands.py (what YouTube does with what the brain understood, and the players)
     ui/index.html          the app's screen
   app/                     the desktop shell: window, tray, YouTube player window; starts the engine
 models/                    models.json: every model, its official source and licence. No model files are kept here
@@ -129,7 +132,7 @@ neither this repository nor the installers carry them.
 Engine only, in a browser:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the small model
+python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the Qwen brain
 .venv/bin/lipa-speech                                        # then open http://127.0.0.1:8045
 PYTHONPATH=src/engine:tests .venv/bin/python -m unittest discover -s tests
 ```

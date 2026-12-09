@@ -1,7 +1,11 @@
-"""What a call needs: ears, a mouth and a brain. A new backend is one class that fits, plus a line where it is made."""
+"""The engine's parts: ears, a mouth and a brain, all on this computer, plus the chat of a connected lipa agent (online).
+A new backend is one class that fits, plus a line where it is made (voice/ear.py make_ear, voice/mouth.py make_mouth,
+brain/__init__.py make_brain)."""
 from typing import AsyncIterator, Protocol
 
 import numpy as np
+
+from .youtube.commands import Action
 
 
 class Ear(Protocol):
@@ -19,5 +23,17 @@ class Mouth(Protocol):
 
 
 class Brain(Protocol):
+    """Understands what was said: an action to do, or None when it isn't one (then it is a question for the connected agent)."""
+    name: str
+    state: str  # off, loading, ready, failed (a model's first download and load); simple rules are always ready
+    error: str
+
+    async def prepare(self) -> bool:
+        """Gets ready (downloads and loads a model the first time); True once ready."""
+
+    async def understand(self, text: str) -> "Action | None": ...
+
+
+class Chat(Protocol):
     def reply(self, messages: "list[dict]") -> AsyncIterator[str]:
         """The conversation so far ({role: user | assistant, text}) -> the answer, in pieces as they come."""

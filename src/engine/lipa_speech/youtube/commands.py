@@ -6,8 +6,8 @@ buttons on the home screen. Anything that isn't a YouTube command goes to the li
 While music plays, the microphone hears the song too: then only player commands count, and other words reach the agent only
 when they start with "Lipa", so lyrics never do. Nothing said by voice ever runs as a program or a shell command.
 
-  rules: plain patterns, instant
-  smart: the patterns first; a tiny local model (smart.py) for phrasings they miss, like "put some jazz on"
+Understanding what was said is the brain's (brain/, chosen in Settings): simple rules (these patterns), or the rules first
+and the small Qwen model for phrasings they miss, like "put some jazz on". This file does what it understood.
 """
 import asyncio
 import json
@@ -193,10 +193,11 @@ class AppPlayer:
 
 
 class Desktop:
-    def __init__(self, mode: "callable", http: "callable", smart=None, player=None, open_url=webbrowser.open,
+    def __init__(self, mode: "callable", http: "callable", brain: "callable" = None, player=None, open_url=webbrowser.open,
                  plays: "callable" = lambda: "video", set_plays: "callable" = lambda style: None,
                  in_app: "callable" = lambda: True, set_in_app: "callable" = lambda on: None):
-        self.mode, self.http, self.smart = mode, http, smart
+        self.mode, self.http = mode, http  # mode: YouTube by voice, on ("rules") or "off"
+        self.brain = brain or (lambda: None)  # The brain chosen in Settings (brain/); None: these rules
         self.app_player, self.browser = player, BrowserPlayer(open_url)  # app_player: only in the desktop app
         self.plays, self.set_plays = plays, set_plays  # What YouTube plays (video, music, lyrics), from Settings; "lyrics mode" changes it there
         self.in_app, self.set_in_app = in_app, set_in_app  # Player mode, the same way
@@ -229,9 +230,8 @@ class Desktop:
             elif not understand(text):  # "play <another song>" still works; otherwise only a control, even among lyrics
                 name = control_of(text.lower(), anywhere=True)  # As said: "okay close the song" keeps its "close"
                 return SAID[name] if name and self.app_player.control(name) else ""
-        action = understand(text)
-        if action is None and mode == "smart" and self.smart is not None:
-            action = await self.smart.understand(text)
+        brain = self.brain()
+        action = await brain.understand(text) if brain else understand(text)
         if action is None:
             return None
         try:
