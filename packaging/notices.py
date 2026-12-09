@@ -13,7 +13,7 @@ NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "AUTHORS")
 SKIP = {"lipa-speech", "pip", "setuptools", "wheel", "pyinstaller", "pyinstaller-hooks-contrib", "altgraph", "macholib", "packaging"}
 ESPEAK = """espeak-ng (inside espeakng-loader): GNU General Public License v3.0 or later.
 Kokoro uses it to turn text into sounds. Source: https://github.com/espeak-ng/espeak-ng
-The full GPL-3.0 text is in this app's LICENSE file (lipa.live desk is under the same licence)."""
+The full GPL-3.0 text is in this app's LICENSE file (lipa desk is under the same licence)."""
 
 
 def is_licence(name: str) -> bool:
@@ -62,7 +62,7 @@ def rust_part(tauri: Path) -> list:
 def main() -> None:
     out_file, tauri = Path(sys.argv[1]), Path(sys.argv[2])
     rule = "\n\n" + "=" * 78 + "\n\n"
-    parts = ["lipa.live desk includes the software below. Each keeps its own licence, given here in full.", ESPEAK]
+    parts = ["lipa desk includes the software below. Each keeps its own licence, given here in full.", ESPEAK]
     parts += python_part() + rust_part(tauri)
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(rule.join(parts) + "\n", encoding="utf-8")

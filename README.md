@@ -1,4 +1,4 @@
-# lipa.live desk
+# lipa desk
 
 Talk to your [lipa](https://lipa.live) agent in English, from your desktop. The listening and the speaking happen on your
 computer; the answers come from your lipa agent. Say "play lo-fi jazz" and it plays on YouTube instead.
@@ -64,7 +64,7 @@ the menu bar (tray) and delete the app; its speech models and settings are in `~
 
 ## Use it
 
-1. Open lipa.live desk. The first start downloads its speech models (about 0.6 GB, once); after that it starts in
+1. Open lipa desk. The first start downloads its speech models (about 0.6 GB, once); after that it starts in
    seconds and works without downloading again.
 2. Tap the microphone and talk.
 
@@ -96,9 +96,10 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 
 | Version | What's new | Downloads |
 |---|---|---|
+| 0.2.7 | Renamed lipa desk (lipa links to lipa.live); settings under the microphone; the lipa.live card opens from a button | source only |
 | 0.2.6 | Start setting: On system start (default) or Manually | source only |
 | 0.2.5 | Starts with the computer, quietly in the menu bar (Settings: Start) | source only |
-| 0.2.4 | Renamed lipa.live desk; connect it to your page from the lipa dashboard (Integrations), Talk now, and disconnect in the app | source only |
+| 0.2.4 | Renamed lipa desk; connect it to your page from the lipa dashboard (Integrations), Talk now, and disconnect in the app | source only |
 | **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) · [.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) · [.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
 | 0.2.2 | "Stop" pauses; "Close" closes the player; a close button on the player | source only |
 | 0.2.1 | One-line Terminal install for Mac | source only |
@@ -159,7 +160,7 @@ release; publish it, then update the version and links in [Download](#download) 
 
 ## Licences
 
-Copyright (C) 2026 lipa.live. lipa.live desk is free software under the [GNU General Public License v3.0](LICENSE):
+Copyright (C) 2026 lipa.live. lipa desk is free software under the [GNU General Public License v3.0](LICENSE):
 you may use, study, share and change it, also commercially, as long as what you share stays under the GPL-3.0 with its
 source. The licence covers the code, not the lipa name or logo ([TRADEMARKS.md](TRADEMARKS.md)).
 

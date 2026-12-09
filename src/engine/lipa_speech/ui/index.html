@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lipa.live desk</title>
+<title>lipa desk</title>
 <style>
   :root { --ink: #11111b; --muted: #6b6b80; --line: #e6e6ef; --brand: #4f46e5; --soft: #f3f2ff; --ok: #16a34a; --bad: #dc2626; }
   * { box-sizing: border-box; }
@@ -53,6 +53,8 @@
   .controls button.on { background: var(--brand); color: #fff; }
   .page-link { display: inline-block; margin-top: 12px; font-size: 13.5px; color: var(--brand); cursor: pointer; }
   footer { color: var(--muted); font-size: 12.5px; text-align: center; }
+  footer a, h1 a { color: var(--brand); font-weight: inherit; cursor: pointer; }
+  footer a { font-weight: 600; }
   footer a { color: inherit; }
   main { padding: 18px 16px 28px; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -73,6 +75,11 @@
   .promo ul { margin: 0 0 14px; padding: 0; list-style: none; font-size: 13.5px; display: grid; gap: 3px; }
   .promo li::before { content: "✓  "; font-weight: 700; }
   .promo button { background: #fff; color: #4f46e5; position: relative; z-index: 1; }
+  .promo-open { display: block; margin: 0 auto 14px; background: #fff; color: #4f46e5; border: 1px solid var(--line);
+    box-shadow: 0 1px 3px rgba(17, 17, 27, .08); }
+  .promo:not([hidden]) { animation: grow .25s ease-out; transform-origin: top center; }
+  @keyframes grow { from { opacity: 0; transform: scale(.6, .3); } to { opacity: 1; transform: none; } }
+  .promo .promo-close { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 2px 8px; background: transparent; color: #fff; opacity: .75; }
   .promo small { display: block; margin-top: 8px; font-size: 12px; opacity: .8; }
     background: #fff; border: 1px solid var(--line); border-radius: 12px; }
   .card h3 { margin: 0 0 10px; font-size: 14.5px; }
@@ -82,7 +89,7 @@
 </head>
 <body>
 <main>
-  <header><h1>lipa.live desk</h1><span class="dot" id="dot" title="Status"></span></header>
+  <header><h1><a class="lipa-link" title="lipa.live">lipa</a> desk</h1><span class="dot" id="dot" title="Status"></span></header>
   <p class="sub">Talk to your lipa agent in English. Speech uses your computer.</p>
 
   <nav class="tabs" role="tablist">
@@ -114,17 +121,6 @@
       <a class="page-link" id="pageLink" hidden>Open your lipa page</a>
     </div>
 
-    <div class="card promo">
-      <span class="tag">For your business</span>
-      <h2>Get your own voice agent in minutes</h2>
-      <p>Lipa talks to your customers, so you don’t have to.</p>
-      <ul>
-        <li>Answers calls and questions, day and night</li>
-      </ul>
-      <button class="lipa-link">Build your voice agent →</button>
-      <small>On lipa.live. No code, ready in minutes.</small>
-    </div>
-
     <div class="card">
       <label for="voice">Voice</label>
       <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
@@ -136,6 +132,19 @@
         </select>
       </div>
       <div class="msg" id="savedTalk" style="margin-top:8px"></div>
+    </div>
+
+    <button class="promo-open" id="promoOpen">Build your voice agent in a minute →</button>
+    <div class="card promo" id="promo" hidden>
+      <button class="promo-close" id="promoClose" aria-label="Close" title="Close">✕</button>
+      <span class="tag">For your business</span>
+      <h2>Get your own voice agent in minutes</h2>
+      <p>Lipa talks to your customers, so you don’t have to.</p>
+      <ul>
+        <li>Answers calls and questions, day and night</li>
+      </ul>
+      <button class="lipa-link">Build your voice agent →</button>
+      <small>On lipa.live. No code, ready in minutes.</small>
     </div>
   </section>
 
@@ -167,7 +176,7 @@
     <div class="card talk"><h3>Focus</h3><div class="hint">Coming soon.</div></div>
   </section>
 
-  <footer>lipa.live desk <span id="version"></span> · open source (GPL-3.0)</footer>
+  <footer><a class="lipa-link">lipa</a> desk <span id="version"></span> · open source (GPL-3.0)</footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -247,7 +256,7 @@ async function talk() {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   } catch {
     ctx.close();
-    $('micLabel').textContent = 'Allow the microphone for lipa.live desk, then tap again';
+    $('micLabel').textContent = 'Allow the microphone for lipa desk, then tap again';
     return;
   }
   const ws = new WebSocket(`ws://${location.host}/ws/_`);
@@ -338,6 +347,10 @@ document.querySelectorAll('[data-save]').forEach(el => {
 });
 
 // --- lipa.live: build your own agent (opens in the browser) ---
+// The button grows into the lipa.live card, in its place; ✕ folds it back into the button
+const promo = (open) => { $('promo').hidden = !open; $('promoOpen').hidden = open; };
+$('promoOpen').onclick = () => promo(true);
+$('promoClose').onclick = () => promo(false);
 document.querySelectorAll('.lipa-link').forEach(el => { el.onclick = () => fetch('/lipa-speech/open-lipa', { method: 'POST' }); });
 
 look();

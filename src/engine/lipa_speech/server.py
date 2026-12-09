@@ -1,4 +1,4 @@
-"""The lipa.live desk engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
+"""The lipa desk engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
 
   GET  /                        the app's home: Talk, Music and Focus
   GET  /lipa-speech/settings    {site, slug, voice, commands, plays, play_in, ready, step, version, smart, player}
@@ -312,8 +312,8 @@ def main() -> None:
     host, wanted = os.environ.get("SPEECH_HOST", "127.0.0.1"), int(os.environ.get("SPEECH_PORT", "8045"))
     port = free_port(host, wanted)
     if port is None:  # The desktop app shows this line to the person
-        print(f"LIPA_ENGINE_ERROR=lipa.live desk couldn't start: ports {wanted} to {wanted + 3} are all taken by other programs. "
-              "Close one of them, or restart the computer, and open lipa.live desk again.", flush=True)
+        print(f"LIPA_ENGINE_ERROR=lipa desk couldn't start: ports {wanted} to {wanted + 3} are all taken by other programs. "
+              "Close one of them, or restart the computer, and open lipa desk again.", flush=True)
         raise SystemExit(1)
     print(f"LIPA_ENGINE_PORT={port}", flush=True)  # The desktop app opens this one
     print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # And starts with the computer, or not
@@ -336,7 +336,7 @@ def main() -> None:
         task.cancel()
 
     app.cleanup_ctx.append(load_later)
-    print(f"lipa.live desk on http://{host}:{port} (getting ready; the first time it downloads its speech models)", flush=True)
+    print(f"lipa desk on http://{host}:{port} (getting ready; the first time it downloads its speech models)", flush=True)
     web.run_app(app, host=host, port=port, print=None)
 
 

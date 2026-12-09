@@ -4,7 +4,7 @@
 right to use them.
 
 You may:
-- say that your work is based on lipa.live desk, or works with lipa.live
+- say that your work is based on lipa desk, or works with lipa.live
 - use the name to refer to lipa.live and this project, accurately
 
 You may not, without written permission:

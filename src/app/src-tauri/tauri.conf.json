@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "lipa.live desk",
-  "version": "0.2.6",
+  "productName": "lipa desk",
+  "version": "0.2.7",
   "identifier": "live.lipa.desktop",
   "build": {
     "frontendDist": "../splash"
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "lipa.live desk",
+        "title": "lipa desk",
         "width": 380,
         "height": 600,
         "minWidth": 340,

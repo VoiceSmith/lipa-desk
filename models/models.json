@@ -1,5 +1,5 @@
 {
-  "_about": "Every model lipa.live desk uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads.",
+  "_about": "Every model lipa desk uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads.",
   "whisper-mac": {
     "what": "Ears on an Apple Silicon Mac: Whisper small, English, for the GPU (mlx)",
     "official": "https://huggingface.co/openai/whisper-small",

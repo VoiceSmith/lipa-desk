@@ -1,4 +1,4 @@
-// lipa.live desk: the desktop app. A small window and a tray icon around the voice engine (engine/, bundled as the
+// lipa desk: the desktop app. A small window and a tray icon around the voice engine (engine/, bundled as the
 // "lipa-engine" sidecar). The engine serves every screen on http://127.0.0.1:<port> (Settings, Talk, the lipa page) and does
 // the listening and speaking; this shell starts it, shows it, and stops it when the app quits.
 // The engine takes port 8045, or the next free one up to 8048, and says which (LIPA_ENGINE_PORT=...): the window follows it.
@@ -156,7 +156,7 @@ fn player_open(app: &AppHandle, url: &str) {
         }
         #[allow(unused_mut)]
         let mut builder = WebviewWindowBuilder::new(&handle, "player", WebviewUrl::External(url))
-            .title("YouTube · lipa.live desk")
+            .title("YouTube · lipa desk")
             .inner_size(720.0, 460.0)
             .min_inner_size(360.0, 240.0)
             .initialization_script(PLAYER_SCRIPT);
@@ -265,7 +265,7 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
                         tell(&app, problem);
                     }
                 }
-                CommandEvent::Terminated(_) if !started => tell(&app, "lipa.live desk stopped while starting. Open it again; if it keeps happening, restart the computer."),
+                CommandEvent::Terminated(_) if !started => tell(&app, "lipa desk stopped while starting. Open it again; if it keeps happening, restart the computer."),
                 _ => {}
             }
         }
@@ -285,11 +285,11 @@ fn main() {
                 }
             }
             start_engine(app.handle())?;
-            let open = MenuItem::with_id(app, "open", "Open lipa.live desk", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit lipa.live desk", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Open lipa desk", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit lipa desk", true, None::<&str>)?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("lipa.live desk")
+                .tooltip("lipa desk")
                 .menu(&Menu::with_items(app, &[&open, &quit])?)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show(app, true),
@@ -299,7 +299,7 @@ fn main() {
                 .build(app)?;
             Ok(())
         })
-        // Closing the main window keeps lipa.live desk in the tray (the menu-bar icon); Quit there stops it.
+        // Closing the main window keeps lipa desk in the tray (the menu-bar icon); Quit there stops it.
         // Closing the player stops the music, and the engine is told
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
@@ -315,7 +315,7 @@ fn main() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("lipa.live desk couldn't start");
+        .expect("lipa desk couldn't start");
 
     app.run(|app, event| match event {
         RunEvent::Exit => {

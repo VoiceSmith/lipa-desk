@@ -59,7 +59,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await desk.handle("Search YouTube for pasta recipes"), "Here's pasta recipes on YouTube.")
         self.assertEqual(opened, ["https://www.youtube.com", "https://www.youtube.com/results?search_query=pasta+recipes"])
         self.assertIsNone(await desk.handle("Are you open on Sunday?"))
-        self.assertEqual(await desk.handle("Play next song"), "I can do that in the lipa.live desk app, where YouTube plays inside it.")
+        self.assertEqual(await desk.handle("Play next song"), "I can do that in the lipa desk app, where YouTube plays inside it.")
         self.assertEqual(len(opened), 2)  # No new tab for it
 
     async def test_play_starts_the_top_result(self):
@@ -297,7 +297,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         await self.site.close()
 
     async def test_home_and_settings_only_from_this_app(self):
-        self.assertIn("lipa.live desk", await (await self.client.get("/")).text())
+        self.assertIn("lipa desk", await (await self.client.get("/")).text())
         r = await self.client.post("/lipa-speech/settings", json={"slug": "bistro"}, headers={"Origin": "https://evil.example"})
         self.assertEqual(r.status, 403)
         r = await self.client.post("/lipa-speech/settings", json={"slug": "bistro"}, headers={"Origin": self.origin})
