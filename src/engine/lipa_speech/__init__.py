@@ -1,4 +1,4 @@
-"""lipa.live desktop engine: your lipa agent, by voice, with the ears and mouth on this computer.
+"""lipa.live desk engine: your lipa agent, by voice, with the ears and mouth on this computer.
 
   you speak -> Whisper (here) -> your lipa agent's chat (lipa.live) -> Kokoro (here) -> you hear the answer
 

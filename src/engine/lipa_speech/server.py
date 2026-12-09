@@ -1,4 +1,4 @@
-"""The lipa.live desktop engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
+"""The lipa.live desk engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
 
   GET  /                        the app's home: Talk, Music and Focus
   GET  /lipa-speech/settings    {site, slug, voice, commands, plays, play_in, ready, step, version, smart, player}
@@ -106,10 +106,12 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         page = Path(ui_dir, "index.html") if ui_dir else resources.files(__package__).joinpath("ui/index.html")
         return web.Response(text=page.read_text(), content_type="text/html", headers={"Cache-Control": "no-store"})
 
+    talks = [0]  # How many times lipa's "Talk now" asked: the app's screen starts a call when it goes up
+
     def described() -> dict:
         player = desktop.app_player if desktop else None  # The app's player window; None outside the desktop app
         return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "plays": settings.plays,
-                "play_in": settings.play_in,
+                "play_in": settings.play_in, "agent": settings.agent, "talks": talks[0],
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
                 "smart": smart.available(),
                 "player": {"in_app": bool(player and player.in_app), "playing": bool(player and player.playing),
@@ -173,9 +175,44 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             pcm, rate = await asyncio.to_thread(mouth.speak, text, voice if voice in ("female", "male") else "female")
         return web.Response(body=api.samples_to_wav(pcm, rate), content_type="audio/wav")
 
+    def lipa_cors(request: web.Request) -> dict:
+        return {"Access-Control-Allow-Origin": request.headers["Origin"], "Vary": "Origin"} if from_lipa(request) else {}
+
     async def status(request: web.Request):
-        cors = {"Access-Control-Allow-Origin": request.headers["Origin"]} if from_lipa(request) else {}
-        return web.json_response({"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step}, headers=cors)
+        body = {"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step}
+        if from_lipa(request):  # lipa's dashboard also sees which page this app talks to
+            body["connected"], body["talks"] = settings.slug, talks[0]  # "talks": this app can do Talk now
+        return web.json_response(body, headers=lipa_cors(request))
+
+    async def connect(request: web.Request):
+        """lipa's dashboard: "Connect with lipa-desk" makes this app talk to that page ({"slug": ""} disconnects)."""
+        if not from_lipa(request):
+            return web.json_response({"error": "Only lipa can connect this app."}, status=403)
+        try:
+            body = json.loads(await request.text() or "{}")  # Sent as text/plain: a simple request, no preflight
+            settings.update({"slug": str(body.get("slug", "")), "agent": str(body.get("name", ""))})
+        except (ValueError, TypeError, AttributeError) as e:
+            return web.json_response({"error": str(e) or "Send JSON"}, status=400, headers=lipa_cors(request))
+        if settings_path:
+            settings.save(settings_path)
+        return web.json_response({"connected": settings.slug}, headers=lipa_cors(request))
+
+    async def talk_now(request: web.Request):
+        """lipa's dashboard: "Talk now" brings the app to the front and starts a call with the connected page."""
+        if not from_lipa(request):
+            return web.json_response({"error": "Only lipa can do that."}, status=403)
+        if not settings.slug:
+            return web.json_response({"error": "Connect lipa-desk first."}, status=409, headers=lipa_cors(request))
+        talks[0] += 1
+        print("LIPA_TALK", flush=True)  # The desktop app shows its window and starts the call
+        return web.json_response({"ok": True}, headers=lipa_cors(request))
+
+    async def connect_preflight(request: web.Request):
+        headers = lipa_cors(request)
+        if headers:
+            headers.update({"Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type",
+                            "Access-Control-Allow-Private-Network": "true"})
+        return web.Response(status=204 if headers else 403, headers=headers)
 
     async def open_lipa(request: web.Request):
         if not same_page(request):
@@ -225,7 +262,9 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
                     web.post("/lipa-speech/player", player_control),
                     web.post("/lipa-speech/open-lipa", open_lipa),
                     web.post("/lipa-speech/hear", api_hear), web.post("/lipa-speech/speak", api_speak),
-                    web.get("/lipa-speech/status", status), web.get("/ws/{slug}", call), web.route("*", "/{tail:.*}", passthrough)])
+                    web.get("/lipa-speech/status", status), web.post("/lipa-speech/connect", connect),
+                    web.options("/lipa-speech/connect", connect_preflight), web.post("/lipa-speech/talk", talk_now),
+                    web.get("/ws/{slug}", call), web.route("*", "/{tail:.*}", passthrough)])
     return app
 
 
@@ -269,8 +308,8 @@ def main() -> None:
     host, wanted = os.environ.get("SPEECH_HOST", "127.0.0.1"), int(os.environ.get("SPEECH_PORT", "8045"))
     port = free_port(host, wanted)
     if port is None:  # The desktop app shows this line to the person
-        print(f"LIPA_ENGINE_ERROR=lipa.live desktop couldn't start: ports {wanted} to {wanted + 3} are all taken by other programs. "
-              "Close one of them, or restart the computer, and open lipa.live desktop again.", flush=True)
+        print(f"LIPA_ENGINE_ERROR=lipa.live desk couldn't start: ports {wanted} to {wanted + 3} are all taken by other programs. "
+              "Close one of them, or restart the computer, and open lipa.live desk again.", flush=True)
         raise SystemExit(1)
     print(f"LIPA_ENGINE_PORT={port}", flush=True)  # The desktop app opens this one
     ear, mouth, loading = make_ear(cache), make_mouth(cache), Loading(cache=cache)
@@ -292,7 +331,7 @@ def main() -> None:
         task.cancel()
 
     app.cleanup_ctx.append(load_later)
-    print(f"lipa.live desktop on http://{host}:{port} (getting ready; the first time it downloads its speech models)", flush=True)
+    print(f"lipa.live desk on http://{host}:{port} (getting ready; the first time it downloads its speech models)", flush=True)
     web.run_app(app, host=host, port=port, print=None)
 
 

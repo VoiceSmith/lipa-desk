@@ -52,7 +52,7 @@ STOP = re.compile(r"^stop(?:\s+(?:it|now|please|that))*$")
 SAID = {"close": "Closed YouTube.", "next": "Next one.", "previous": "Going back.", "replay": "From the start.", "pause": "Paused.", "resume": "Playing.",
         "mute": "Muted.", "unmute": "Sound on.", "louder": "Louder.", "quieter": "Quieter."}
 SEARCH_ADDS = {"music": " official video song", "lyrics": " lyrics"}  # What YouTube plays (Settings): added to the search
-NEEDS_APP = "I can do that in the lipa.live desktop app, where YouTube plays inside it."
+NEEDS_APP = "I can do that in the lipa.live desk app, where YouTube plays inside it."
 CLOSE_BROWSER = "That's playing in your browser: close its tab there. Say “player mode” and songs play in the app, where I can close them."
 IN_BROWSER = "That's playing in your browser, where I can't control it. Say “player mode” and songs play in the app, with controls."
 

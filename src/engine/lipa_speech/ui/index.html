@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lipa.live desktop</title>
+<title>lipa.live desk</title>
 <style>
   :root { --ink: #11111b; --muted: #6b6b80; --line: #e6e6ef; --brand: #4f46e5; --soft: #f3f2ff; --ok: #16a34a; --bad: #dc2626; }
   * { box-sizing: border-box; }
@@ -30,6 +30,10 @@
   .msg { font-size: 13.5px; } .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
   .talk { text-align: center; }
   .talk .status { justify-content: center; }
+  .connected { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+    background: #ecfdf5; color: #047857; font-size: 13px; font-weight: 600; }
+  .connected button { margin-left: 4px; padding: 0 4px; background: transparent; color: inherit; font-size: 15px; line-height: 1; opacity: .6; }
+  .connected button:hover { opacity: 1; }
   .mic { width: 84px; height: 84px; margin: 18px auto 8px; display: grid; place-items: center; border-radius: 50%; padding: 0;
     background: var(--brand); color: #fff; box-shadow: 0 10px 30px -10px rgba(79, 70, 229, .7); transition: transform .15s; }
   .mic svg { width: 34px; height: 34px; }
@@ -78,7 +82,7 @@
 </head>
 <body>
 <main>
-  <header><h1>lipa.live desktop</h1><span class="dot" id="dot" title="Status"></span></header>
+  <header><h1>lipa.live desk</h1><span class="dot" id="dot" title="Status"></span></header>
   <p class="sub">Talk to your lipa agent in English. Speech uses your computer.</p>
 
   <nav class="tabs" role="tablist">
@@ -101,6 +105,7 @@
   <section data-pane="talk">
     <div class="card talk">
       <div class="status"><span id="state">Starting…</span></div>
+      <div class="connected" id="connected" hidden title="Connected from your lipa dashboard">🔌 Connected · <span id="agentName"></span><button id="disconnect" aria-label="Disconnect" title="Disconnect">✕</button></div>
       <button class="mic" id="mic" disabled aria-label="Tap to talk">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
@@ -112,7 +117,7 @@
     <div class="card promo">
       <span class="tag">For your business</span>
       <h2>Get your own voice agent in minutes</h2>
-      <p>Like this, but it talks to your customers, so you don’t have to.</p>
+      <p>Lipa talks to your customers, so you don’t have to.</p>
       <ul>
         <li>Answers calls and questions, day and night</li>
       </ul>
@@ -154,13 +159,15 @@
     <div class="card talk"><h3>Focus</h3><div class="hint">Coming soon.</div></div>
   </section>
 
-  <footer>lipa.live desktop <span id="version"></span> · open source (GPL-3.0)</footer>
+  <footer>lipa.live desk <span id="version"></span> · open source (GPL-3.0)</footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null, filled = false;
 // The page as a link people recognise: lipa.live/yourname (a local or http server keeps its http://)
 const link = (s) => s.slug ? `${s.site.replace(/^https:\/\//, '')}/${s.slug}` : '';
+const who = (s) => s.agent || link(s);  // The connected agent's name, or its page
+let talks = null;  // lipa's "Talk now" count, as last seen
 
 async function look() {
   try {
@@ -181,7 +188,11 @@ async function look() {
   $('state').innerHTML = s.ready ? 'Ready' : `${s.step || 'Starting'}…` + (s.first_time ? ' <small>The first time it downloads about 0.6 GB.</small>' : '');
   if (failed) $('state').textContent = s.step;
   $('mic').disabled = !s.ready;
-  if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${link(s)}` : 'Tap to talk · ask for any song';
+  if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${who(s)}` : 'Tap to talk · ask for any song';
+  $('connected').hidden = !s.slug;
+  $('agentName').textContent = who(s);
+  if (talks !== null && s.talks > talks) window.lipaTalk();  // Also when this screen is open in a browser, not the app
+  talks = s.talks;
   $('pageLink').hidden = !s.slug;
   const p = s.player || {};
   $('player').hidden = !(p.in_app && p.title);
@@ -194,6 +205,11 @@ async function look() {
 }
 
 $('pageLink').onclick = () => { location.href = `/${current.slug}`; };
+$('disconnect').onclick = async () => {  // Back to YouTube only; connect again from your lipa dashboard
+  if (call) hangUp();
+  const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: '' }) });
+  if (res.ok) { current = await res.json(); look(); }
+};
 
 // --- The app's YouTube player: the same controls as by voice ---
 async function control(name) {
@@ -205,8 +221,16 @@ $('playPause').onclick = () => control(current?.player?.playing ? 'pause' : 'res
 $('muteBtn').onclick = () => control(current?.player?.muted ? 'unmute' : 'mute');
 
 // --- Tap to talk: the microphone to the engine (16 kHz, 16-bit), its voice back; the same call the lipa page makes ---
-let call = null;
+let call = null, asked = 0;
 $('mic').onclick = () => (call ? hangUp() : talk());
+
+// lipa's "Talk now": to the Talk tab and start a call (the app calls this; the count above does in a browser). Once, not twice.
+window.lipaTalk = () => {
+  if (call || !current?.ready || Date.now() - asked < 4000) return;
+  asked = Date.now();
+  document.querySelector('.tabs [data-tab="talk"]')?.click();
+  talk();
+};
 
 async function talk() {
   const ctx = new AudioContext();
@@ -215,7 +239,7 @@ async function talk() {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   } catch {
     ctx.close();
-    $('micLabel').textContent = 'Allow the microphone for lipa.live desktop, then tap again';
+    $('micLabel').textContent = 'Allow the microphone for lipa.live desk, then tap again';
     return;
   }
   const ws = new WebSocket(`ws://${location.host}/ws/_`);

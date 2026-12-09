@@ -6,7 +6,7 @@ As function calls (Python, no app needed; the models download on first use, like
     text = hear("question.wav")                # or WAV bytes
     wav = speak("Hello! How can I help?")      # WAV bytes; speak(text, voice="male", to="hello.wav") saves it
 
-Over HTTP, while lipa.live desktop runs (any language; only from this computer):
+Over HTTP, while lipa.live desk runs (any language; only from this computer):
 
     curl -X POST --data-binary @question.wav http://127.0.0.1:8045/lipa-speech/hear          -> {"text": "..."}
     curl -X POST -d '{"text": "Hello"}' http://127.0.0.1:8045/lipa-speech/speak -o hello.wav  -> a WAV file

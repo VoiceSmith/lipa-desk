@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>lipa.live desktop listens so you can talk to your agent. What you say is turned into text on this computer.</string>
+  <string>lipa.live desk listens so you can talk to your agent. What you say is turned into text on this computer.</string>
 </dict>
 </plist>

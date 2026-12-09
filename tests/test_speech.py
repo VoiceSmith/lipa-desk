@@ -107,6 +107,28 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get("/lipa-speech/status", headers={"Origin": "https://evil.example"})
         self.assertNotIn("Access-Control-Allow-Origin", r.headers)
 
+    async def test_lipa_connects_it_to_a_page_and_other_websites_cannot(self):
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe"}', headers={"Origin": self.base})
+        self.assertEqual((r.status, (await r.json())["connected"], r.headers.get("Access-Control-Allow-Origin")), (200, "mycafe", self.base))
+        r = await self.client.get("/lipa-speech/status", headers={"Origin": self.base})
+        self.assertEqual((await r.json())["connected"], "mycafe")
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "other"}', headers={"Origin": "https://evil.example"})
+        self.assertEqual(r.status, 403)
+        r = await self.client.get("/lipa-speech/status", headers={"Origin": "https://evil.example"})
+        self.assertNotIn("connected", await r.json())
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "name": "Lipa"}', headers={"Origin": self.base})
+        self.assertEqual((await (await self.client.get("/lipa-speech/settings")).json())["agent"], "Lipa")
+        r = await self.client.post("/lipa-speech/talk", headers={"Origin": "https://evil.example"})
+        self.assertEqual(r.status, 403)
+        r = await self.client.post("/lipa-speech/talk", headers={"Origin": self.base})
+        self.assertEqual((r.status, (await (await self.client.get("/lipa-speech/settings")).json())["talks"]), (200, 1))
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": ""}', headers={"Origin": self.base})
+        self.assertEqual((await r.json())["connected"], "")
+        r = await self.client.post("/lipa-speech/talk", headers={"Origin": self.base})
+        self.assertEqual(r.status, 409)  # Not connected
+        r = await self.client.options("/lipa-speech/connect", headers={"Origin": self.base})
+        self.assertEqual((r.status, r.headers.get("Access-Control-Allow-Private-Network")), (204, "true"))
+
     async def test_when_the_chat_says_the_visitor_is_done_it_says_goodbye_and_hangs_up(self):
         async def done(messages):
             self.brain.seen.append(list(messages))

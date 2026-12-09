@@ -18,6 +18,7 @@ class Settings:
     commands: str = "rules"
     plays: str = "video"
     play_in: str = "browser"
+    agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
 
     def update(self, changes: dict) -> None:
         """Checks and applies changes from the Settings page; raises ValueError with words for the person."""
@@ -27,6 +28,7 @@ class Settings:
             link, slug = slug.rsplit("/", 1)
             site = link if "://" in link else f"https://{link}"  # lipa.live/cafe: https is meant
         slug = slug.lower()
+        agent = str(changes.get("agent", self.agent if slug == self.slug else "")).strip()[:60]  # Another page: its own name
         voice, commands = changes.get("voice", self.voice), changes.get("commands", self.commands)
         plays, play_in = changes.get("plays", self.plays), changes.get("play_in", self.play_in)
         if plays not in PLAYS:
@@ -42,6 +44,7 @@ class Settings:
         if play_in not in PLAY_IN:
             raise ValueError("YouTube opens in the browser or the app's player")
         self.site, self.slug, self.voice, self.commands, self.plays, self.play_in = site, slug, voice, commands, plays, play_in
+        self.agent = agent if slug else ""
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
