@@ -19,9 +19,7 @@ Latest version: **0.2.3** ([all versions](#versions)).
 |---|---|
 | Mac with Apple Silicon (M1 or newer) | [lipa.live.desktop_0.2.3_aarch64.dmg](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg), or one line in Terminal ([below](#mac)) |
 | Windows 10 or 11 | [lipa.live.desktop_0.2.3_x64-setup.exe](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) (or the [.msi](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64_en-US.msi)) |
-| Linux, any distribution | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
-| Ubuntu, Debian | [lipa.live.desktop_0.2.3_amd64.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) |
-| Fedora, openSUSE | [lipa.live.desktop-0.2.3-1.x86_64.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
+| Linux | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
 
 ## Install
 
@@ -54,8 +52,6 @@ Either way, allow the microphone when the app asks.
 ### Linux
 
 - AppImage: `chmod +x lipa.live.desktop_0.2.3_amd64.AppImage`, then run it.
-- Ubuntu or Debian: `sudo apt install ./lipa.live.desktop_0.2.3_amd64.deb`
-- Fedora: `sudo dnf install ./lipa.live.desktop-0.2.3-1.x86_64.rpm` (openSUSE: `sudo zypper install` the same file)
 
 ### Update or remove
 
@@ -100,7 +96,7 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 | 0.2.6 | Start setting: On system start (default) or Manually | source only |
 | 0.2.5 | Starts with the computer, quietly in the menu bar (Settings: Start) | source only |
 | 0.2.4 | Renamed lipa desk; connect it to your page from the lipa dashboard (Integrations), Talk now, and disconnect in the app | source only |
-| **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) · [.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) · [.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
+| **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
 | 0.2.2 | "Stop" pauses; "Close" closes the player; a close button on the player | source only |
 | 0.2.1 | One-line Terminal install for Mac | source only |
 | 0.2.0 | First installers; licence notices inside them | source only |
