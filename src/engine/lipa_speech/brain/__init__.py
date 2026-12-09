@@ -1,12 +1,12 @@
 """Brains: what understands what you say. Each fits ports.Brain, so one can replace another without the ears, the mouth or
-the skills knowing (Settings: Brain).
+the agents knowing (Settings: Brain). A brain knows no agent's words itself: the agents' Skills teach it.
 
   rules  simple rules (rules.py): instant, always ready, the default
   qwen   the rules first, then the small Qwen model (qwen.py) for what they miss; downloads once when chosen
 """
 from pathlib import Path
 
-from ..youtube.commands import Action
+from lipa_core import Action, Skills
 from . import qwen
 from .rules import Rules
 
@@ -32,10 +32,10 @@ class RulesThenModel:
         return await self.rules.understand(text) or await self.model.understand(text)
 
 
-def make_brains(models: Path) -> dict:
-    """Every brain this computer can run, by its Settings name."""
-    rules = Rules()
+def make_brains(models: Path, skills: "list[Skills]") -> dict:
+    """Every brain this computer can run, by its Settings name, taught by the agents' skills."""
+    rules = Rules(skills)
     brains = {"rules": rules}
     if qwen.available():  # Apple Silicon (mlx)
-        brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models))
+        brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models, skills))
     return brains

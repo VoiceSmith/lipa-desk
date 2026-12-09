@@ -92,6 +92,7 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 
 | Version | What's new | Downloads |
 |---|---|---|
+| 0.2.9 | Agents framework: YouTube is the first agent (src/agents), built on the agent contract (lipa_core) and its SKILL.md; with Qwen, questions for your agent no longer open YouTube, and phrasings like "put some jazz on" now reach it | source only |
 | 0.2.8 | Settings: choose the brain (simple rules, or Qwen2.5 0.5B on Apple Silicon, downloaded when chosen); starts much faster and leaves no temporary files | source only |
 | 0.2.7 | Renamed lipa desk (lipa links to lipa.live); settings under the microphone; the lipa.live card opens from a button | source only |
 | 0.2.6 | Start setting: On system start (default) or Manually | source only |
@@ -108,21 +109,52 @@ Every version's source is under [Tags](https://github.com/VoiceSmith/lipa-desk/t
 
 ```
 src/
-  engine/lipa_speech/      the voice engine (Python)
-    server.py              screens, settings, the lipa page, the voice socket; settings.py
+  engine/lipa_speech/      the core voice engine (Python): ears, mouth, brain. It knows no agent
+    server.py              screens, settings, the lipa page, the voice socket; wires the agents in (main); settings.py
     models.py              downloads a model from models/models.json, once
     basics.py              the time, the date, the day: answered here
-    ports.py               the parts every backend fits: Ear, Mouth, Brain (and Chat, a connected lipa agent)
+    ports.py               the parts every backend fits: Ear, Mouth, Brain, Chat (a connected lipa agent)
     voice/                 ear.py (speech to text), mouth.py (text to speech), turns.py (when you start and stop talking)
-    brain/                 understands what you say: rules.py (simple rules, the default), qwen.py (the small Qwen model)
-    agent/                 chat.py (a connected lipa agent's chat), call.py (one call: ear -> brain -> YouTube or agent -> mouth)
-    youtube/               commands.py (what YouTube does with what the brain understood, and the players)
+    brain/                 understands what you say, taught by the agents' Skills: rules.py (simple rules, the default), qwen.py (the small Qwen model)
+    talk/                  chat.py (a connected lipa agent's chat), call.py (one call: ear -> brain -> an agent or the lipa agent -> mouth)
     ui/index.html          the app's screen
+  engine/lipa_core/        the agent contract, beside the engine and depending on nothing of it: agent.py (Agent and its
+                           defaults), action.py, skill.py (reads SKILL.md, checks every action), web.py (only the agent's
+                           listed sites), words.py (plain words; which sentences are questions for the business)
+  agents/                  agents: each uses lipa_core only, never the engine, to do one thing by voice
+    youtube/               SKILL.md (its tools, examples and only site: taught to the brain, checked by the tests),
+                           rules.py (Simple rules' patterns), tools.py (does each tool), player.py (browser or app window)
   app/                     the desktop shell: window, tray, YouTube player window; starts the engine
 models/                    models.json: every model, its official source and licence. No model files are kept here
 tests/                     the engine's tests
 packaging/                 builds the engine as one program for the app
 ```
+
+### An agent
+
+An agent is a folder in `src/agents/` that subclasses the core contract, `lipa_core.Agent`:
+
+```python
+class YouTube(Agent):
+    SKILL = Path(__file__).with_name("SKILL.md")   # required: what it can do
+    RULES = understand                             # optional: its Simple rules
+
+    async def play(self, target, style=""): ...    # one method per tool in SKILL.md, taking what the tool takes
+```
+
+It inherits the rest: hearing a sentence, asking the chosen brain, checking the action against `SKILL.md`, doing it, a web
+client that reaches only its listed sites, and defaults it may override (`listen`, `failed`, `status`). It may add methods of
+its own. It may not change `handle` or `do`, so every action goes through the same checks. A broken contract (no
+`SKILL.md`, a tool without its method, other arguments) stops the engine as it starts, never at someone's command.
+
+`SKILL.md` is the one place its knowledge is written:
+
+- **front matter:** its name, its only sites (`network`), the word starts worth asking Qwen about (`cues`), the tools Qwen may name
+- **Tools:** what it can do, with each argument's allowed values, e.g. `control(target: pause|resume|next)`
+- **Examples:** a sentence and the tool it means. Qwen is shown them, and the tests check the Simple rules against every one
+
+Questions for the business ("Do you play live music?") never go to Qwen, which takes them for commands: they reach your agent.
+`LIPA_EVAL_QWEN=<models folder>` runs the real Qwen brain on hard phrasings in the tests.
 
 The models download on first start into `~/.lipa-speech/models/` (see [models/README.md](models/README.md)), so
 neither this repository nor the installers carry them.
@@ -134,7 +166,7 @@ Engine only, in a browser:
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the Qwen brain
 .venv/bin/lipa-speech                                        # then open http://127.0.0.1:8045
-PYTHONPATH=src/engine:tests .venv/bin/python -m unittest discover -s tests
+PYTHONPATH=src/engine:src:tests .venv/bin/python -m unittest discover -s tests
 ```
 
 The desktop app (needs [Rust](https://rustup.rs) and Node 18+):

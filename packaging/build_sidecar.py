@@ -43,7 +43,7 @@ def main() -> None:
                   capture_output=True).strip()
         flags += ["--add-binary", f"{mlx}/lib/libjaccl.dylib{os.pathsep}."]
     build = ROOT / "build"
-    run(py, "-m", "PyInstaller", "--noconfirm", "--onedir", "--name", "lipa-engine", "--collect-data", "lipa_speech", *flags,
+    run(py, "-m", "PyInstaller", "--noconfirm", "--onedir", "--name", "lipa-engine", "--collect-data", "lipa_speech", "--collect-data", "agents", *flags,
         "--copy-metadata", "lipa-speech", "--add-data", f"{ROOT / 'models' / 'models.json'}{os.pathsep}lipa_speech",
         "--exclude-module", "torch", "--exclude-module", "tensorboard",
         "--distpath", ROOT / "dist", "--workpath", build, "--specpath", build, ROOT / "packaging" / "entry.py", cwd=ROOT)

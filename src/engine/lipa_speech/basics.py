@@ -6,7 +6,7 @@ open?" still reach it. While music plays they need the wake word, like anything 
 import re
 from datetime import datetime
 
-from .youtube.commands import WAKE, clean
+from lipa_core.words import WAKE, clean
 
 TIME = re.compile(r"^(?:(?:do you know|can you tell me|tell me)\s+)?(?:what(?:'s| is)\s+the\s+time|what\s+time\s+(?:is\s+it|it\s+is)"
                   r"|the\s+time|time)(?:\s+(?:now|right now|please|here))?$")

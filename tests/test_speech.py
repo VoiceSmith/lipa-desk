@@ -5,7 +5,7 @@ import numpy as np
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from lipa_speech.agent.call import next_piece, spoken
+from lipa_speech.talk.call import next_piece, spoken
 from lipa_speech.server import greeting_of, make_app
 from lipa_speech.settings import Settings
 from lipa_speech.voice.turns import RATE, Turns, pcm16_to_float

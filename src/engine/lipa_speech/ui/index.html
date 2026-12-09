@@ -222,7 +222,7 @@ function showParts(p) {
   $('brainHint').textContent = b.chosen === 'rules'
     ? 'Understands set ways of asking: music, YouTube, the time and the date. Runs on this computer.'
     : { loading: q.downloaded ? 'Getting Qwen ready…' : `Downloading Qwen (${q.size_mb} MB), once…`,
-        ready: 'Qwen understands more ways of asking, like “put some jazz on”. Runs on this computer.',
+        ready: 'Qwen understands more ways of asking. Runs on this computer.',
         failed: `Qwen couldn’t get ready: ${q.error}. Choose it again to retry.`,
         off: 'Qwen gets ready when needed.' }[q.state];
   const row = (icon, role, name, badges, detail) =>

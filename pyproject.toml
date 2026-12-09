@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lipa-speech"
-version = "0.2.8"
+version = "0.2.9"
 description = "lipa desk: talk to a lipa agent in English, with Whisper and Kokoro on your computer, plus desktop commands"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -20,11 +20,12 @@ smart = ["mlx-lm"]             # Apple Silicon: the tiny model for desktop comma
 lipa-speech = "lipa_speech.server:main"
 
 [tool.setuptools]
-package-dir = {"" = "src/engine"}
+package-dir = {"" = "src/engine", "agents" = "src/agents"}  # The core engine, and the agents beside it
 
-[tool.setuptools.packages.find]  # Every folder under lipa_speech, so a new one (brain/, agents...) is never left out
-where = ["src/engine"]
-include = ["lipa_speech*"]
+[tool.setuptools.packages.find]  # The engine (lipa_speech), the agent contract (lipa_core) and every agent, so a new folder is never left out
+where = ["src/engine", "src"]
+include = ["lipa_speech*", "lipa_core*", "agents*"]
 
 [tool.setuptools.package-data]
 lipa_speech = ["ui/*.html"]
+agents = ["*/SKILL.md"]  # What each agent teaches the brain

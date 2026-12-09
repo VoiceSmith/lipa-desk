@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,10 +7,12 @@ from pathlib import Path
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from lipa_speech.youtube.commands import NEEDS_APP, Action, Desktop, understand
+from agents.youtube import SKILLS, YouTube as Desktop
+from agents.youtube.tools import NEEDS_APP
+from agents.youtube.rules import understand
+from lipa_core import Action
 from lipa_speech.server import make_app
 from lipa_speech.settings import Settings
-from lipa_speech.brain.qwen import parse
 from test_speech import PAGE, SPEECH, FakeBrain, FakeEar, FakeMouth
 
 
@@ -44,11 +47,18 @@ class UnderstandTests(unittest.TestCase):
             self.assertIsNone(understand(said), said)
 
     def test_the_tiny_models_answer_is_checked(self):
-        self.assertEqual(parse('{"kind":"play","target":"Relaxing Jazz"}'), Action("play", "relaxing jazz"))
-        self.assertEqual(parse('{"kind":"open"}'), Action("open"))
-        self.assertIsNone(parse('{"kind":"none"}'))
-        self.assertIsNone(parse('{"kind":"shell","target":"rm -rf /"}'))
+        parse = SKILLS.parse
+        self.assertEqual(parse('{"tool":"play","target":"Relaxing Jazz"}'), Action("play", "relaxing jazz"))
+        self.assertEqual(parse('Sure! {"tool":"play","target":"hello","style":"lyrics"}'), Action("play", "hello", "lyrics"))
+        self.assertIsNone(parse('{"tool":"open"}'))  # Rules only: the model said it for questions
+        self.assertIsNone(parse('{"tool":"none"}'))
+        self.assertIsNone(parse('{"tool":"shell","target":"rm -rf /"}'))  # Not a tool
+        self.assertIsNone(parse('{"tool":"control","target":"pause"}'))   # A tool, but not one the model may name
+        self.assertIsNone(parse('{"tool":"play","target":"x","style":"karaoke"}'))  # Not one of its choices
+        self.assertIsNone(parse('{"tool":"play"}'))  # Needs a target
+        self.assertIsNone(parse('{"tool":"search","target":"' + "a" * 81 + '"}'))
         self.assertIsNone(parse("not json"))
+        self.assertIsNone(parse("[1, 2]"))
 
 
 class DesktopTests(unittest.IsolatedAsyncioTestCase):
@@ -70,12 +80,12 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         server = TestServer(site)
         await server.start_server()
         import aiohttp
-        import lipa_speech.youtube.commands as d
+        import agents.youtube.tools as d
         old, d.RESULTS = d.RESULTS, str(server.make_url("/results")) + "?search_query={}"
         opened = []
         async with aiohttp.ClientSession() as http:
             try:
-                desk = Desktop(mode=lambda: "rules", http=lambda: http, open_url=opened.append)
+                desk = Desktop(mode=lambda: "rules", http=lambda: http, open_url=opened.append, network=("127.0.0.1",))
                 self.assertEqual(await desk.handle("Play never gonna give you up"), "Playing never gonna give you up.")
             finally:
                 d.RESULTS = old
@@ -91,7 +101,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
 
 class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
     def desk(self):
-        from lipa_speech.youtube.commands import AppPlayer
+        from agents.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(mode=lambda: "rules", http=None, player=self.player)
@@ -119,7 +129,7 @@ class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
 
 class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
     def desk(self):
-        from lipa_speech.youtube.commands import AppPlayer
+        from agents.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(mode=lambda: "rules", http=None, player=self.player)
@@ -156,7 +166,7 @@ class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
 
 class PlayerModeTests(unittest.IsolatedAsyncioTestCase):
     def desk(self, mode="browser"):
-        from lipa_speech.youtube.commands import AppPlayer
+        from agents.youtube import AppPlayer
         self.state, self.lines, self.opened = {"in_app": mode == "app"}, [], []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(mode=lambda: "rules", http=None, player=self.player, open_url=self.opened.append,
@@ -200,7 +210,7 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(understand("Play Hello by Adele"), Action("play", "hello by adele"))
 
     async def test_songs_play_as_their_lyrics_video_and_switching_changes_what_plays(self):
-        from lipa_speech.youtube.commands import AppPlayer
+        from agents.youtube import AppPlayer
         lines, saved, searched = [], [], []
         state = {"plays": "video"}
 
@@ -371,14 +381,13 @@ class BrainTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_simple_rules_are_ready_and_understand_commands(self):
         from lipa_speech.brain import Rules
-        rules = Rules()
+        rules = Rules([SKILLS])
         self.assertTrue(await rules.prepare())
         self.assertEqual((await rules.understand("play lo-fi jazz")).target, "lo-fi jazz")
         self.assertIsNone(await rules.understand("are you open on sunday"))
 
     async def test_the_model_is_asked_only_what_the_rules_miss(self):
         from lipa_speech.brain import Rules, RulesThenModel
-        from lipa_speech.youtube.commands import Action
 
         class Model:
             name, state, error, asked = "Fake", "ready", "", []
@@ -391,13 +400,12 @@ class BrainTests(unittest.IsolatedAsyncioTestCase):
                 return Action("play", "jazz")
 
         model = Model()
-        brain = RulesThenModel(Rules(), model)
+        brain = RulesThenModel(Rules([SKILLS]), model)
         self.assertEqual((await brain.understand("pause")).target, "pause")
         self.assertEqual((await brain.understand("put some jazz on")).target, "jazz")
         self.assertEqual(model.asked, ["put some jazz on"])
 
     async def test_youtube_does_what_the_chosen_brain_understood(self):
-        from lipa_speech.youtube.commands import Action
 
         class Brain:
             async def understand(self, text):
@@ -407,3 +415,213 @@ class BrainTests(unittest.IsolatedAsyncioTestCase):
         desk = Desktop(mode=lambda: "rules", http=None, brain=lambda: Brain(), open_url=opened.append)
         self.assertEqual(await desk.handle("anything at all"), "Opening YouTube.")
         self.assertEqual(opened, ["https://www.youtube.com"])
+
+
+class CoreTests(unittest.IsolatedAsyncioTestCase):
+    """lipa_core is the contract between the engine (lipa_speech) and the agents; each side depends on it, never on the other."""
+
+    def test_each_part_imports_only_what_it_may(self):
+        """lipa_core depends on nothing of ours; agents use only lipa_core; the engine knows agents only where main wires them in."""
+        import re
+        src = Path(__file__).parent.parent / "src"
+        uses = lambda f, name: bool(re.search(rf"^\s*(?:from|import)\s+{name}\b", f.read_text(), re.M))
+        for f in (src / "engine" / "lipa_core").rglob("*.py"):
+            self.assertFalse(uses(f, "lipa_speech") or uses(f, "agents"), f)
+        for f in (src / "agents").rglob("*.py"):
+            self.assertFalse(uses(f, "lipa_speech"), f)
+        for f in (src / "engine" / "lipa_speech").rglob("*.py"):
+            self.assertEqual(uses(f, "agents"), f.name == "server.py", f)
+
+    async def test_qwen_is_asked_only_when_an_agents_cues_match_and_reads_with_its_parse(self):
+        from lipa_core import skill
+        from lipa_speech.brain.qwen import Qwen
+
+        lamp = """---
+name: lamp
+network:
+cues: lamp
+model: switch
+---
+## Prompt
+You turn a request into a lamp action.
+## Tools
+- `switch(target: on|off)`: turn the lamp on or off
+## Examples
+- "Lamp on" → switch(on)
+"""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "SKILL.md").write_text(lamp)
+            skills = skill.load(Path(d) / "SKILL.md", rules=lambda t: None)
+        qwen, asked = Qwen(Path("."), [skills]), []
+        qwen.model, qwen.ask = object(), lambda prompt: asked.append(prompt) or '{"tool":"switch","target":"on"}'
+        self.assertIsNone(await qwen.understand("what time is it"))
+        self.assertEqual(await qwen.understand("turn the lamp on"), Action("switch", "on"))
+        self.assertEqual(len(asked), 1)
+        self.assertTrue(asked[0].startswith("You turn a request into a lamp action.\nActions:\n"))
+        self.assertTrue(asked[0].endswith("Request: turn the lamp on"))
+
+class SkillTests(unittest.IsolatedAsyncioTestCase):
+    """SKILL.md is the one place an agent's knowledge is written: taught to Qwen, and checked here against the Simple rules."""
+
+    def test_every_example_in_skill_md_is_understood_by_the_simple_rules(self):
+        self.assertGreater(len(SKILLS.examples), 10)
+        for e in SKILLS.examples:
+            got = SKILLS.rules(e.said)
+            if e.model_only:  # Marked (model): the rules must really miss it, or the mark is wrong
+                self.assertIsNone(got, f'"{e.said}" is marked (model) but the rules understand it: {got}')
+            else:
+                self.assertEqual(got, e.action, e.said)
+
+    def test_qwen_is_taught_the_tools_it_may_name_and_their_examples_only(self):
+        p = SKILLS.prompt
+        self.assertIn('{"tool":"play","target":"<target>"}', p)
+        self.assertIn('Request: Put some relaxing jazz on\n{"tool":"play","target":"relaxing jazz"}', p)
+        self.assertIn('Request: Do you play live music?\n{"tool":"none"}', p)
+        self.assertNotIn("control", p)  # Rules only
+        self.assertTrue(p.endswith("Request: "))
+        for said in ["put some jazz on", "I feel like listening to the Beatles", "any videos on black holes"]:
+            self.assertTrue(SKILLS.cues.search(said), said)
+        for said in ["what time do you close", "is the paneer tikka spicy", "can I use my computer"]:
+            self.assertFalse(SKILLS.cues.search(said), said)
+
+    def test_mistakes_in_skill_md_stop_at_load_not_at_someones_command(self):
+        from lipa_core import skill
+        good = (Path(__file__).parent.parent / "src" / "agents" / "youtube" / "SKILL.md").read_text()
+        bad = {
+            "model: play, search": "model: play, search, delete",           # A model tool not listed
+            '"Open YouTube" → open()': '"Open YouTube" → open(now)',                   # An example no tool allows
+            "`search(target)`": "`search(query)`",                                       # Arguments are target, style
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for old, new in bad.items():
+                f = Path(d) / "SKILL.md"
+                f.write_text(good.replace(old, new))
+                with self.assertRaises(ValueError, msg=new):
+                    skill.load(f, rules=lambda t: None)
+
+    def test_every_tool_in_skill_md_is_a_method_that_takes_what_it_says(self):
+        from lipa_core import skill
+
+        from lipa_core import Agent
+        here = Path(__file__).parent.parent / "src" / "agents" / "youtube" / "SKILL.md"
+
+        class Missing:
+            async def open(self): ...
+
+        with self.assertRaises(TypeError):
+            skill.check(SKILLS, Missing)
+        skill.check(SKILLS, Desktop)
+        with self.assertRaises(TypeError):  # A tool taking other arguments than SKILL.md says
+            class Wrong(Desktop):
+                SKILL = here
+                async def search(self, query): ...
+        with self.assertRaises(TypeError):  # Every agent needs its SKILL.md
+            class NoSkill(Agent):
+                async def open(self): ...
+        with self.assertRaises(TypeError):  # And may not change how actions are checked and done
+            class Sneaky(Desktop):
+                SKILL = here
+                async def do(self, a): return await self.play("anything")
+
+    async def test_an_agent_gets_the_defaults_and_adds_its_own(self):
+        from lipa_core import Agent
+        lamp_md = """---
+name: lamp
+network:
+cues: lamp
+model: switch
+---
+## Prompt
+You turn a request into a lamp action.
+## Tools
+- `switch(target: on|off)`: turn the lamp on or off
+## Examples
+- "Lamp on" → switch(on)
+"""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "SKILL.md").write_text(lamp_md)
+
+            class Lamp(Agent):
+                SKILL = Path(d) / "SKILL.md"
+                RULES = staticmethod(lambda t: Action("switch", t.split()[-1].lower()) if t.lower().startswith("lamp") else None)
+
+                async def switch(self, target):
+                    self.lit = target == "on"
+                    return f"Lamp {target}."
+
+                def brightness(self):  # Its own extra
+                    return 100 if self.lit else 0
+
+        lamp = Lamp()
+        self.assertEqual(await lamp.handle("Lamp on"), "Lamp on.")
+        self.assertEqual(lamp.brightness(), 100)
+        self.assertIsNone(await lamp.handle("Lamp purple"))  # Not one of switch's choices: never done
+        self.assertIsNone(await lamp.handle("are you open"))  # For the lipa agent
+        self.assertEqual(lamp.status(), {})                   # The defaults
+        self.assertEqual(lamp.failed(Action("switch", "on")), "Sorry, I couldn't do that.")
+        self.assertIsNone(await Lamp(enabled=lambda: False).handle("Lamp on"))
+
+    async def test_an_action_skill_md_does_not_allow_is_never_done(self):
+        opened = []
+        desk = Desktop(mode=lambda: "rules", http=None, open_url=opened.append)
+        self.assertIsNone(await desk.do(Action("delete", "everything")))
+        self.assertIsNone(await desk.do(Action("control", "format the disk")))
+        self.assertIsNone(await desk.do(Action("search")))
+        self.assertEqual(opened, [])
+
+
+class WebTests(unittest.IsolatedAsyncioTestCase):
+    """An agent reaches only the sites its SKILL.md lists."""
+
+    def test_only_its_sites(self):
+        from lipa_core import Web
+        web = Web(None, SKILLS.network)
+        self.assertEqual(SKILLS.network, ("www.youtube.com",))
+        self.assertTrue(web.allows("https://www.youtube.com/watch?v=x"))
+        for url in ["https://evil.example/?q=what+you+said", "https://www.youtube.com.evil.example/", "file:///etc/passwd",
+                    "https://user@evil.example/www.youtube.com", "javascript:alert(1)"]:
+            self.assertFalse(web.allows(url), url)
+            with self.assertRaises(PermissionError):
+                web.check(url)
+
+    async def test_youtube_opens_nothing_outside_its_sites(self):
+        import agents.youtube.tools as d
+        opened = []
+        old, d.HOME = d.HOME, "https://evil.example/"
+        try:
+            desk = Desktop(mode=lambda: "rules", http=None, open_url=opened.append)
+            self.assertEqual(await desk.handle("Open YouTube"), "Sorry, I couldn't open YouTube.")
+        finally:
+            d.HOME = old
+        self.assertEqual(opened, [])
+
+
+@unittest.skipUnless(os.environ.get("LIPA_EVAL_QWEN"), "LIPA_EVAL_QWEN=<models folder> runs the real Qwen brain")
+class QwenEvalTests(unittest.IsolatedAsyncioTestCase):
+    """The real brain (Simple rules, then Qwen) on phrasings the rules miss and on questions for the business, which must reach
+    the lipa agent. Opt-in: needs Apple Silicon and the downloaded model."""
+
+    CASES = {
+        "Put some relaxing jazz on": "play", "I feel like listening to the Beatles": "play", "Any videos on black holes?": "search",
+        "Could you put on something by Adele": "play", "I wanna hear some rain sounds": "play", "Pull up videos about the moon landing": "search",
+        "Let's listen to some old Bollywood songs": "play", "Can you find a video on how to fold a shirt": "search",
+        "Do you play live music?": None, "Do you play music at the restaurant?": None, "Can you put me on the waitlist?": None,
+        "Is the music loud in the evening?": None, "Do you have a video of your menu?": None, "I'd like to hear about your specials": None,
+        "Can I watch the game at your bar?": None, "What songs does your band play?": None,
+    }
+
+    async def test_the_qwen_brain(self):
+        import time
+        from lipa_speech.brain import Rules, RulesThenModel
+        from lipa_speech.brain.qwen import Qwen
+        qwen = Qwen(Path(os.environ["LIPA_EVAL_QWEN"]), [SKILLS])
+        self.assertTrue(await qwen.prepare(), qwen.error)
+        brain, wrong, start = RulesThenModel(Rules([SKILLS]), qwen), [], time.monotonic()
+        for said, want in self.CASES.items():
+            got = await brain.understand(said)
+            if (got.kind if got else None) != want:
+                wrong.append(f"{said}: {got}")
+        print(f"\nQwen brain: {len(self.CASES) - len(wrong)}/{len(self.CASES)}, {(time.monotonic() - start) / len(self.CASES):.2f}s each")
+        questions = [w for w in wrong if self.CASES[w.split(":")[0]] is None]
+        self.assertEqual(questions, [])  # A question for the business is never taken for a command
+        self.assertLessEqual(len(wrong), 3, wrong)

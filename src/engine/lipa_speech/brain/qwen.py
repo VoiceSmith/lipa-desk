@@ -2,33 +2,16 @@
 
 Qwen2.5 0.5B Instruct (about 0.3 GB, Apache-2.0), on Apple Silicon through mlx-lm (the [smart] extra). It downloads once,
 when it is chosen in Settings.
-It is only asked when the sentence sounds like something for the computer (CUES), so questions for the lipa agent never wait
-on it. It only names an action; commands.py checks it and does it.
+It knows no agent itself: each agent's Skills say when to ask it (cues), what to tell it (prompt) and how to read its answer
+(parse). It is only asked when an agent's cues match, and never about a question for the business (words.is_question),
+so those reach the lipa agent at once.
 """
 import asyncio
-import json
-import re
-
 from pathlib import Path
 
 from ..models import fetch
-from ..youtube.commands import Action
-
-CUES = re.compile(r"\b(youtube|song|songs|music|play|playlist|video|videos|watch|listen|put on)\b", re.I)
-PROMPT = """You turn a spoken request into one YouTube action, as JSON.
-Actions:
-{"kind":"open"} to open YouTube
-{"kind":"play","target":"<song, artist or video>"}
-{"kind":"search","target":"<what to look for>"}
-{"kind":"none"} when it is not a request for YouTube.
-Reply with the JSON only.
-Request: put some relaxing jazz on
-{"kind":"play","target":"relaxing jazz"}
-Request: I want to watch something about volcanoes
-{"kind":"search","target":"volcanoes"}
-Request: what time do you close on Sunday
-{"kind":"none"}
-Request: """
+from lipa_core import Action, Skills
+from lipa_core.words import is_question
 
 
 class Qwen:
@@ -36,8 +19,8 @@ class Qwen:
 
     name, MODEL = "Qwen2.5 0.5B", "qwen"  # models/models.json
 
-    def __init__(self, models: Path):
-        self.models, self.model, self.lock = models, None, asyncio.Lock()
+    def __init__(self, models: Path, skills: "list[Skills]"):
+        self.models, self.skills, self.model, self.lock = models, skills, None, asyncio.Lock()
         self.state, self.error = "off", ""
 
     async def prepare(self) -> bool:
@@ -57,34 +40,26 @@ class Qwen:
         from mlx_lm import load  # The [smart] extra
         self.model = load(str(fetch("qwen", self.models)))  # models/models.json
 
-    def ask(self, text: str) -> str:
+    def ask(self, prompt: str) -> str:
         from mlx_lm import generate
         model, tokenizer = self.model
-        prompt = tokenizer.apply_chat_template([{"role": "user", "content": PROMPT + text}], add_generation_prompt=True, tokenize=False)
+        prompt = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, tokenize=False)
         return generate(model, tokenizer, prompt=prompt, max_tokens=48, verbose=False)
 
     async def understand(self, text: str) -> "Action | None":
-        if not CUES.search(text):
+        if is_question(text):  # For the lipa agent: a model this small takes "Do you play live music?" for a command
             return None
-        if not await self.prepare():
-            return None
-        async with self.lock:
-            out = await asyncio.to_thread(self.ask, text)
-        return parse(out)
-
-
-def parse(out: str) -> "Action | None":
-    m = re.search(r"\{.*?\}", out, re.S)
-    try:
-        d = json.loads(m.group(0)) if m else {}
-    except ValueError:
+        for skill in self.skills:
+            if not skill.cues.search(text):
+                continue
+            if not await self.prepare():
+                return None
+            async with self.lock:
+                out = await asyncio.to_thread(self.ask, skill.prompt + text)
+            action = skill.parse(out)
+            if action:
+                return action
         return None
-    kind, target = d.get("kind"), str(d.get("target") or "").strip().lower()
-    if kind == "open":
-        return Action("open")
-    if kind not in ("play", "search") or not target or len(target) > 80:
-        return None
-    return Action(kind, target)
 
 
 def available() -> bool:

@@ -27,10 +27,9 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-from .agent.chat import LipaChat, NoAgent
-from .agent.call import Call
+from .talk.chat import LipaChat, NoAgent
+from .talk.call import Call
 from . import api, models
-from .youtube.commands import SAID, AppPlayer, Desktop
 from .voice.ear import make_ear
 from .voice.mouth import make_mouth
 from .ports import Ear, Mouth
@@ -46,6 +45,7 @@ HTTP = web.AppKey("http", aiohttp.ClientSession)
 PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modified")
 HOME = "_"  # /ws/_ : the call from the app's home screen
 NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
+BUTTONS = ("previous", "pause", "resume", "next", "mute", "unmute", "close")  # The home screen's player buttons
 
 
 def greeting_of(page_html: str) -> str:
@@ -135,14 +135,12 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
                 "connected": connected}
 
     def described() -> dict:
-        player = desktop.app_player if desktop else None  # The app's player window; None outside the desktop app
         return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "brain": settings.brain, "plays": settings.plays,
                 "play_in": settings.play_in, "agent": settings.agent, "talks": talks[0],
                 "start_at_login": settings.start_at_login,
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
                 "parts": parts(),
-                "player": {"in_app": bool(player and player.in_app), "playing": bool(player and player.playing),
-                           "title": player.title if player else "", "muted": bool(player and player.muted)}}
+                "player": {"in_app": False, "playing": False, "title": "", "muted": False, **(desktop.status() if desktop else {})}}
 
     async def get_settings(request: web.Request):
         return web.json_response(described())
@@ -169,7 +167,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if not same_page(request):
             return web.json_response({"error": "Only this app can do that."}, status=403)
         name = (await request.json()).get("do")
-        if not desktop or not desktop.app_player or name not in SAID or not desktop.app_player.control(name):
+        if not desktop or not desktop.app_player or name not in BUTTONS or not desktop.app_player.control(name):
             return web.json_response({"error": "Nothing to control."}, status=400)
         return web.json_response(described())
 
@@ -301,7 +299,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     return app
 
 
-def listen_to_app(player: "AppPlayer") -> None:
+def listen_to_app(player) -> None:
     """Started by the desktop app: it tells us when its player window closes, and we stop when it goes away (its pipe to us
     closes), even if it was killed."""
     import sys
@@ -330,8 +328,10 @@ def free_port(host: str, first: int, tries: int = 4) -> "int | None":
 
 
 def main() -> None:
+    from agents import youtube  # The app's agents, wired in here: the core above knows none of them
+
     in_app = bool(os.environ.get("LIPA_EXIT_WITH_STDIN"))  # Started by the desktop app
-    player = AppPlayer() if in_app else None
+    player = youtube.AppPlayer() if in_app else None
     if in_app:
         listen_to_app(player)
     cache = Path(os.environ.get("SPEECH_CACHE", Path.home() / ".lipa-speech"))
@@ -353,8 +353,8 @@ def main() -> None:
         settings.update({key: value})
         settings.save(path)
 
-    brains = make_brains(cache / "models")  # Settings' Brain: simple rules, or Qwen where it runs
-    desktop = Desktop(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], brain=lambda: brains.get(settings.brain, brains["rules"]),
+    brains = make_brains(cache / "models", [youtube.SKILLS])  # Settings' Brain: simple rules, or Qwen where it runs
+    desktop = youtube.YouTube(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], brain=lambda: brains.get(settings.brain, brains["rules"]),
                       player=player, plays=lambda: settings.plays, set_plays=lambda style: choose("plays", style),
                       in_app=lambda: settings.play_in == "app", set_in_app=lambda on: choose("play_in", "app" if on else "browser"))
     app = make_app(ear, mouth, settings, path, loading=loading, desktop=desktop, brains=brains)

@@ -1,11 +1,11 @@
 """The engine's parts: ears, a mouth and a brain, all on this computer, plus the chat of a connected lipa agent (online).
 A new backend is one class that fits, plus a line where it is made (voice/ear.py make_ear, voice/mouth.py make_mouth,
-brain/__init__.py make_brain)."""
+brain/__init__.py make_brains). Agents (src/agents) teach the brain through their SKILL.md (lipa_core) and get back Actions."""
 from typing import AsyncIterator, Protocol
 
 import numpy as np
 
-from .youtube.commands import Action
+from lipa_core import Action
 
 
 class Ear(Protocol):
