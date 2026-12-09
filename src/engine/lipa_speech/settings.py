@@ -7,6 +7,7 @@ from pathlib import Path
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
 COMMANDS = ("off", "rules", "smart")
 PLAYS = ("video", "music", "lyrics")  # What YouTube plays: anything as asked, songs as their official video, songs as lyrics videos
+ON_OFF = ("on", "off")
 PLAY_IN = ("browser", "app")  # Where YouTube opens: the browser, or the desktop app's own player (controls by voice and buttons)  # YouTube by voice: none, fixed phrasings only, or with the tiny model for the rest
 
 
@@ -18,6 +19,7 @@ class Settings:
     commands: str = "rules"
     plays: str = "video"
     play_in: str = "browser"
+    start_at_login: str = "on"       # The desktop app opens by itself when the computer starts (quietly, in the menu bar)
     agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
 
     def update(self, changes: dict) -> None:
@@ -31,6 +33,9 @@ class Settings:
         agent = str(changes.get("agent", self.agent if slug == self.slug else "")).strip()[:60]  # Another page: its own name
         voice, commands = changes.get("voice", self.voice), changes.get("commands", self.commands)
         plays, play_in = changes.get("plays", self.plays), changes.get("play_in", self.play_in)
+        start_at_login = changes.get("start_at_login", self.start_at_login)
+        if start_at_login not in ON_OFF:
+            raise ValueError("Start with the computer is on or off")
         if plays not in PLAYS:
             raise ValueError(f"YouTube plays one of: {', '.join(PLAYS)}")
         if not re.match(r"^https?://[\w.-]+(:\d+)?$", site):
@@ -45,6 +50,7 @@ class Settings:
             raise ValueError("YouTube opens in the browser or the app's player")
         self.site, self.slug, self.voice, self.commands, self.plays, self.play_in = site, slug, voice, commands, plays, play_in
         self.agent = agent if slug else ""
+        self.start_at_login = start_at_login
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

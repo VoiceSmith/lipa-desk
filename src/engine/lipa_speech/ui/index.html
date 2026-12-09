@@ -128,6 +128,11 @@
     <div class="card">
       <label for="voice">Voice</label>
       <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
+      <div id="loginRow" hidden>
+        <label for="atLogin">Start with the computer</label>
+        <select id="atLogin" data-save="start_at_login"><option value="on">On: ready in the menu bar when you log in</option><option value="off">Off</option></select>
+      </div>
+      <div class="msg" id="savedTalk" style="margin-top:8px"></div>
     </div>
   </section>
 
@@ -176,11 +181,11 @@ async function look() {
   const s = current;
   if (!filled) {
     filled = true;
-    $('playInRow').hidden = !s.player?.in_app;
+    $('playInRow').hidden = $('loginRow').hidden = !s.player?.in_app;  // Only in the desktop app
     $('commands').querySelector('[value=smart]').disabled = !s.smart;
   }
   if (!document.activeElement?.dataset?.save) {  // Also changed by voice
-    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in;
+    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in; $('atLogin').value = s.start_at_login;
   }
   $('version').textContent = s.version;
   const failed = s.step.startsWith("Couldn't");
@@ -321,9 +326,10 @@ document.querySelectorAll('[data-save]').forEach(el => {
     const key = el.dataset.save, value = el.value;
     const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: value }) });
     const out = await res.json();
-    $('saved').className = 'msg ' + (res.ok ? 'ok' : 'bad');
-    $('saved').textContent = res.ok ? 'Saved' : out.error;
-    setTimeout(() => { $('saved').textContent = ''; }, 1500);
+    const said = el.closest('.card').querySelector('.msg');  // Next to what changed
+    said.className = 'msg ' + (res.ok ? 'ok' : 'bad');
+    said.textContent = res.ok ? 'Saved' : out.error;
+    setTimeout(() => { said.textContent = ''; }, 1500);
     if (res.ok) { current = out; el.blur(); look(); }
   };
 });

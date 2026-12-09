@@ -15,6 +15,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_shell::ShellExt;
 
 const PORTS: std::ops::RangeInclusive<u16> = 8045..=8048;
@@ -49,7 +50,11 @@ fn open_port(app: &AppHandle, port: u16) {
             }
             tokio_sleep(100).await;
         }
-        show(&app, true);
+        if opened_at_login() {
+            go_home(&app);  // Ready behind the tray icon; the window shows when the person opens it
+        } else {
+            show(&app, true);
+        }
     });
 }
 
@@ -64,16 +69,44 @@ fn tell(app: &AppHandle, text: &str) {
     }
 }
 
+fn go_home(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if let Some(port) = *app.state::<Engine>().port.lock().unwrap() {
+        let _ = w.navigate(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap());
+    }
+}
+
 fn show(app: &AppHandle, home: bool) {
     let Some(w) = app.get_webview_window("main") else { return };
     if home {
-        if let Some(port) = *app.state::<Engine>().port.lock().unwrap() {
-            let _ = w.navigate(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap());
-        }
+        go_home(app);
     }
     let _ = w.show();
     let _ = w.unminimize();
     let _ = w.set_focus();
+}
+
+// Started by the computer at login (the autostart entry passes this): stay in the tray until the person opens it
+const AT_LOGIN: &str = "--at-login";
+
+fn opened_at_login() -> bool {
+    std::env::args().any(|a| a == AT_LOGIN)
+}
+
+// The engine says what Settings has ("Start with the computer", on unless turned off): make the login entry match.
+// Only in installed apps: a development build would register itself, from its build folder.
+fn start_at_login(app: &AppHandle, on: bool) {
+    if cfg!(debug_assertions) {
+        eprintln!("start at login: {on} (not changed by a development build)");
+        return;
+    }
+    let launch = app.autolaunch();
+    if launch.is_enabled().unwrap_or(!on) != on {
+        let done = if on { launch.enable() } else { launch.disable() };
+        if let Err(e) = done {
+            eprintln!("start at login: {e}");
+        }
+    }
 }
 
 // lipa's dashboard pressed "Talk now": the window comes to the front and the home screen starts a call. Run by the app, the
@@ -221,6 +254,8 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
                         open_port(&app, port);
                     } else if let Some(order) = line.trim().strip_prefix("LIPA_PLAYER ") {
                         player_order(&app, order);
+                    } else if let Some(on) = line.trim().strip_prefix("LIPA_AUTOSTART=") {
+                        start_at_login(&app, on == "on");
                     } else if line.trim() == "LIPA_TALK" {
                         talk_now(&app);
                     } else if let Some(problem) = line.trim().strip_prefix("LIPA_ENGINE_ERROR=") {
@@ -238,8 +273,14 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(Engine::default())
         .setup(|app| {
+            if !opened_at_login() {  // At login it starts quietly, in the tray; otherwise the window shows while the engine starts
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                }
+            }
             start_engine(app.handle())?;
             let open = MenuItem::with_id(app, "open", "Open lipa.live desk", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit lipa.live desk", true, None::<&str>)?;

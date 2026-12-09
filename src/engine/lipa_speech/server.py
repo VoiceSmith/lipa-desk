@@ -112,6 +112,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         player = desktop.app_player if desktop else None  # The app's player window; None outside the desktop app
         return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "plays": settings.plays,
                 "play_in": settings.play_in, "agent": settings.agent, "talks": talks[0],
+                "start_at_login": settings.start_at_login,
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
                 "smart": smart.available(),
                 "player": {"in_app": bool(player and player.in_app), "playing": bool(player and player.playing),
@@ -124,9 +125,12 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if not same_page(request):
             return web.json_response({"error": "Only this app can change its settings."}, status=403)
         try:
-            settings.update(await request.json())
+            changes = await request.json()
+            settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
+        if "start_at_login" in changes:
+            print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # The desktop app turns it on or off
         if settings_path:
             settings.save(settings_path)
         return web.json_response(described())
@@ -312,6 +316,7 @@ def main() -> None:
               "Close one of them, or restart the computer, and open lipa.live desk again.", flush=True)
         raise SystemExit(1)
     print(f"LIPA_ENGINE_PORT={port}", flush=True)  # The desktop app opens this one
+    print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # And starts with the computer, or not
     ear, mouth, loading = make_ear(cache), make_mouth(cache), Loading(cache=cache)
     holder: dict = {}
 

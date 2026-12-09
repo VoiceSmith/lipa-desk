@@ -1,6 +1,6 @@
 [package]
 name = "lipa-live-desktop"
-version = "0.2.4"
+version = "0.2.5"
 description = "Talk to your lipa agent in English, with Whisper and Kokoro on your computer"
 license = "GPL-3.0-only"
 edition = "2021"
@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-shell = "2"
+tauri-plugin-autostart = "2"  # Opens at login: a LaunchAgent on Mac, the registry on Windows, ~/.config/autostart on Linux
 serde_json = "1"
 
 # macOS: the YouTube player window plays without a click (WebKit's autoplay setting, which Tauri doesn't expose)

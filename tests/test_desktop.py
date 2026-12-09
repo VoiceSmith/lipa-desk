@@ -230,6 +230,14 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_it_starts_with_the_computer_unless_turned_off(self):
+        s = Settings()
+        self.assertEqual(s.start_at_login, "on")
+        s.update({"start_at_login": "off"})
+        self.assertEqual(s.start_at_login, "off")
+        with self.assertRaises(ValueError):
+            s.update({"start_at_login": "maybe"})
+
     def test_a_pasted_link_and_saving(self):
         s = Settings()
         s.update({"slug": "https://lipa.live/My-Cafe", "voice": "male"})
