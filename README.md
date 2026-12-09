@@ -92,6 +92,7 @@ of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
 
 | Version | What's new | Downloads |
 |---|---|---|
+| 0.2.10 | The footer reads lipa desk and its version; lipa desk opens this repository | source only |
 | 0.2.9 | Agents framework: YouTube is the first agent (src/agents), built on the agent contract (lipa_core) and its SKILL.md; with Qwen, questions for your agent no longer open YouTube, and phrasings like "put some jazz on" now reach it | source only |
 | 0.2.8 | Settings: choose the brain (simple rules, or Qwen2.5 0.5B on Apple Silicon, downloaded when chosen); starts much faster and leaves no temporary files | source only |
 | 0.2.7 | Renamed lipa desk (lipa links to lipa.live); settings under the microphone; the lipa.live card opens from a button | source only |

@@ -200,7 +200,7 @@
     </div>
   </section>
 
-  <footer><a class="lipa-link">lipa</a> desk <span id="version"></span> · open source (GPL-3.0)</footer>
+  <footer><a class="lipa-link" data-page="source" title="lipa desk on GitHub">lipa desk</a> <span id="version"></span></footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -403,7 +403,7 @@ document.querySelectorAll('[data-save]').forEach(el => {
 const promo = (open) => { $('promo').hidden = !open; $('promoOpen').hidden = open; };
 $('promoOpen').onclick = () => promo(true);
 $('promoClose').onclick = () => promo(false);
-document.querySelectorAll('.lipa-link').forEach(el => { el.onclick = () => fetch('/lipa-speech/open-lipa', { method: 'POST' }); });
+document.querySelectorAll('.lipa-link').forEach(el => { el.onclick = () => fetch('/lipa-speech/open-lipa', { method: 'POST', body: JSON.stringify({ page: el.dataset.page || 'lipa' }) }); });
 
 look();
 setInterval(look, 2000);

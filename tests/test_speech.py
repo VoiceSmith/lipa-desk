@@ -163,6 +163,22 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(said[-1], "You're welcome, goodbye! ")  # The chat's own goodbye, the mark never spoken
         await ws.close()
 
+    async def test_the_apps_links_open_only_lipa_live_or_its_github_page(self):
+        import lipa_speech.server as server
+        opened, old = [], server.webbrowser.open
+        server.webbrowser.open = opened.append
+        try:
+            mine = {"Origin": f"http://{self.client.host}:{self.client.port}"}
+            for body in [{"page": "source"}, {}, {"page": "https://evil.example/"}]:
+                r = await self.client.post("/lipa-speech/open-lipa", json=body, headers=mine)
+                self.assertEqual(r.status, 200)
+            r = await self.client.post("/lipa-speech/open-lipa", json={"page": "source"}, headers={"Origin": "https://evil.example"})
+            self.assertEqual(r.status, 403)
+        finally:
+            server.webbrowser.open = old
+        self.assertEqual(opened, [server.OPENS["source"], server.OPENS["lipa"], server.OPENS["lipa"]])
+        self.assertEqual(server.OPENS["source"], "https://github.com/VoiceSmith/lipa-desk")
+
     async def test_other_websites_cannot_open_a_call(self):
         r = await self.client.get("/ws/cafe", headers={"Origin": "https://evil.example", "Upgrade": "websocket", "Connection": "Upgrade",
                                                        "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="})

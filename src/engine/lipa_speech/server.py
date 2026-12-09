@@ -4,7 +4,7 @@
   GET  /lipa-speech/settings    {site, slug, voice, commands, brain, plays, play_in, ready, step, version, parts, player}
   POST /lipa-speech/settings    from the home page only: saves to ~/.lipa-speech/settings.json
   POST /lipa-speech/player      from the home page only: {"do": "pause" | "resume" | "next" | ...} for the app's player window
-  POST /lipa-speech/open-lipa   from the home page only: opens lipa.live in the browser (build your own agent)
+  POST /lipa-speech/open-lipa   from the home page only: opens lipa.live (build your own agent), or {"page": "source"}: lipa desk on GitHub
   GET  /lipa-speech/status      {"app": "lipa-speech", "version", "ready", "step"}: how lipa's dashboard finds it
   POST /lipa-speech/hear        WAV audio -> {"text"}: the ear, for your own code (from this computer only; see api.py)
   POST /lipa-speech/speak       {"text", "voice"} -> WAV audio: the mouth, for your own code
@@ -45,6 +45,8 @@ HTTP = web.AppKey("http", aiohttp.ClientSession)
 PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modified")
 HOME = "_"  # /ws/_ : the call from the app's home screen
 NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
+OPENS = {"lipa": "https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent",
+         "source": "https://github.com/VoiceSmith/lipa-desk"}  # What the app's links open in the browser
 BUTTONS = ("previous", "pause", "resume", "next", "mute", "unmute", "close")  # The home screen's player buttons
 
 
@@ -248,7 +250,11 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     async def open_lipa(request: web.Request):
         if not same_page(request):
             return web.json_response({"error": "Only this app can do that."}, status=403)
-        webbrowser.open(f"https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent")
+        try:
+            page = (await request.json()).get("page") if request.can_read_body else None
+        except (ValueError, AttributeError):
+            page = None
+        webbrowser.open(OPENS.get(page, OPENS["lipa"]) if isinstance(page, str) else OPENS["lipa"])  # Only these, never a page the request names
         return web.json_response({"ok": True})
 
     async def call(request: web.Request):

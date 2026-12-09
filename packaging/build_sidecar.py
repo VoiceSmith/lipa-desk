@@ -50,6 +50,8 @@ def main() -> None:
 
     out = TAURI / "engine"
     shutil.rmtree(out, ignore_errors=True)
+    for old in (TAURI / "target").glob("*/engine"):  # The app's own copies: it adds new files there but never removes old ones
+        shutil.rmtree(old, ignore_errors=True)
     # Real files, not links: the installer copies links as separate files, which would leave libmlx.dylib in two places
     shutil.copytree(ROOT / "dist" / "lipa-engine", out, symlinks=False)
     if MAC_ARM:  # mlx finds its GPU kernels next to libmlx.dylib; without them it rebuilds them all on every start
