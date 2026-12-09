@@ -1,30 +1,35 @@
 # lipa.live desktop
 
-Talk to your [lipa](https://lipa.live) agent in English, from your desktop. Whisper hears you and Kokoro speaks, both on your
+Talk to your [lipa](https://lipa.live) agent in English, from your desktop. The listening and the speaking happen on your
 computer; the answers come from your lipa agent. Say "play lo-fi jazz" and it plays on YouTube instead.
 
 ```
-you speak -> Whisper (here) -> "play ..."?  yes -> YouTube
-                                            no  -> your lipa agent (lipa.live chat) -> Kokoro (here) -> you hear the answer
+you speak -> speech to text (here) -> "play ..."?  yes -> YouTube
+                                                    no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
 ```
 
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
 
+## Download
+
+Latest version: **0.2.3** ([all versions](#versions)).
+
+| Computer | Download |
+|---|---|
+| Mac with Apple Silicon (M1 or newer) | [lipa.live.desktop_0.2.3_aarch64.dmg](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg), or one line in Terminal ([below](#mac)) |
+| Windows 10 or 11 | [lipa.live.desktop_0.2.3_x64-setup.exe](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) (or the [.msi](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64_en-US.msi)) |
+| Linux, any distribution | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
+| Ubuntu, Debian | [lipa.live.desktop_0.2.3_amd64.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) |
+| Fedora, openSUSE | [lipa.live.desktop-0.2.3-1.x86_64.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
+
 ## Install
 
-Download the installer for your computer from the
-[Releases page](https://github.com/VoiceSmith/lipa-desk/releases/latest):
+### Mac
 
-| Computer | File |
-|---|---|
-| Mac with Apple Silicon (M1 or newer) | `lipa.live.desktop_<version>_aarch64.dmg`, or one line in Terminal (below) |
-| Windows 10 or 11 | `lipa.live.desktop_<version>_x64-setup.exe` |
-| Linux | `.AppImage` (any distribution) or `.deb` (Ubuntu, Debian) |
+Two ways, the same app.
 
-**Mac**: two ways, the same app.
-
-*Option A: one line in Terminal* (simplest; run it again any time to update):
+**Option A: one line in Terminal** (simplest; run it again any time to update):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/VoiceSmith/lipa-desk/main/install.sh | sh
@@ -32,37 +37,45 @@ curl -fsSL https://raw.githubusercontent.com/VoiceSmith/lipa-desk/main/install.s
 
 It downloads the latest `.dmg`, puts the app in Applications and opens it.
 
-*Option B: the .dmg*
-1. Download the `.dmg` from the Releases page, open it, and drag **lipa.live desktop** into **Applications**.
+**Option B: the .dmg**
+1. Download the [.dmg](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg),
+   open it, and drag **lipa.live desktop** into **Applications**.
 2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
    Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
    Security → **Open Anyway**.
 
 Either way, allow the microphone when the app asks.
 
-**Windows**
-1. Run the `-setup.exe`.
+### Windows
+
+1. Download and run the [setup .exe](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe).
 2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
 
-**Linux**
-- AppImage: `chmod +x lipa.live*.AppImage`, then run it.
-- Debian or Ubuntu: `sudo apt install ./lipa.live*.deb`
+### Linux
+
+- AppImage: `chmod +x lipa.live.desktop_0.2.3_amd64.AppImage`, then run it.
+- Ubuntu or Debian: `sudo apt install ./lipa.live.desktop_0.2.3_amd64.deb`
+- Fedora: `sudo dnf install ./lipa.live.desktop-0.2.3-1.x86_64.rpm` (openSUSE: `sudo zypper install` the same file)
+
+### Update or remove
+
+To update, install the new version over the old one (on a Mac, run the Terminal line again). To remove it, quit it from
+the menu bar (tray) and delete the app; its speech models and settings are in `~/.lipa-speech` (delete that folder too).
 
 ## Use it
 
-1. Open lipa.live desktop. The first start downloads the speech models (about 0.6 GB, once); after that it starts in
+1. Open lipa.live desktop. The first start downloads its speech models (about 0.6 GB, once); after that it starts in
    seconds and works without downloading again.
 2. Tap the microphone and talk.
 
-It lives in the menu bar (tray): closing the window keeps it there; Quit stops it. To remove it, quit it and delete the
-app; its models and settings are in `~/.lipa-speech` (delete that folder too).
+It lives in the menu bar (tray): closing the window keeps it there; Quit stops it.
 
-## Answered on your computer
+### Answered on your computer
 
 "What time is it?", "What's the date today?" and "What day is it?" are answered at once, without your agent. Questions
 like "What time do you open?" still go to your agent.
 
-## YouTube by voice
+### YouTube by voice
 
 | Say | It does |
 |---|---|
@@ -71,12 +84,24 @@ like "What time do you open?" still go to your agent.
 | "Search YouTube for pasta recipes" / "Find videos about volcanoes" | shows the results |
 | "Tell me a kids story" / "Show me how to tie a tie" / "Watch Peppa Pig" | plays it |
 | "Video mode" / "Music mode" / "Lyrics mode" | what YouTube plays: anything as asked, video songs, songs with lyrics (also in Music, in the app) |
-| "Player mode" / "Browser mode" | play inside the app (pause, next, mute by voice; ads muted) or in your browser |
-| "Pause", "Next", "Louder", "Mute" | controls what plays in the app |
+| "Player mode" / "Browser mode" | play inside the app (controlled by voice; ads muted) or in your browser |
+| "Pause", "Stop", "Next", "Louder", "Mute" | controls what plays in the app ("Stop" pauses) |
+| "Close", "Close the song", "Close YouTube" | closes the player |
 
 Anything else goes to your agent, so questions like "Are you open on Sunday?" still reach it. In Settings, YouTube by voice
-can be off, on (fixed phrasings, instant), or on with a tiny model (Qwen2.5 0.5B, Apple Silicon) that understands more ways
+can be off, on (fixed phrasings, instant), or on with a small on-device model (Apple Silicon) that understands more ways
 of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing said runs as a program.
+
+## Versions
+
+| Version | What's new | Downloads |
+|---|---|---|
+| **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) · [.deb](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.deb) · [.rpm](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop-0.2.3-1.x86_64.rpm) |
+| 0.2.2 | "Stop" pauses; "Close" closes the player; a close button on the player | source only |
+| 0.2.1 | One-line Terminal install for Mac | source only |
+| 0.2.0 | First installers; licence notices inside them | source only |
+
+Every version's source is under [Tags](https://github.com/VoiceSmith/lipa-desk/tags).
 
 ## How it's organised
 
@@ -86,11 +111,11 @@ src/
     server.py              screens, settings, the lipa page, the voice socket; settings.py, ports.py
     models.py              downloads a model from models/models.json, once
     basics.py              the time, the date, the day: answered here
-    voice/                 ear.py (Whisper), mouth.py (Kokoro), turns.py (when you start and stop talking)
+    voice/                 ear.py (speech to text), mouth.py (text to speech), turns.py (when you start and stop talking)
     agent/                 brain.py (your lipa agent's chat), call.py (one call: ear -> YouTube or agent -> mouth)
-    youtube/               commands.py (the rules and the players), smart.py (the optional tiny model)
+    youtube/               commands.py (the rules and the players), smart.py (the optional small model)
     ui/index.html          the app's screen
-  app/                     the desktop shell (Tauri): window, tray, YouTube player window; starts the engine
+  app/                     the desktop shell: window, tray, YouTube player window; starts the engine
 models/                    models.json: every model, its official source and licence. No model files are kept here
 tests/                     the engine's tests
 packaging/                 builds the engine as one program for the app
@@ -104,7 +129,7 @@ neither this repository nor the installers carry them.
 Engine only, in a browser:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the tiny model
+python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the small model
 .venv/bin/lipa-speech                                        # then open http://127.0.0.1:8045
 PYTHONPATH=src/engine:tests .venv/bin/python -m unittest discover -s tests
 ```
@@ -119,7 +144,8 @@ npx tauri dev                          # or: npx tauri build  (installers in src
 
 While developing, the app reads its screen from `src/engine/lipa_speech/ui`, so a change there needs only a reload (⌘R).
 If an engine is already running on port 8045, the app uses it instead of starting its own.
-Tagging `v*` builds installers for all three systems on GitHub Actions (`.github/workflows/build.yml`).
+Tagging `v*` builds installers for all three systems on GitHub Actions (`.github/workflows/build.yml`) into a draft
+release; publish it, then update the version and links in [Download](#download) and [Versions](#versions).
 
 | Setting (environment) | Default | |
 |---|---|---|
@@ -136,4 +162,5 @@ source. The licence covers the code, not the lipa name or logo ([TRADEMARKS.md](
 
 The models and libraries it uses keep their own licences: Whisper (MIT), Kokoro-82M (Apache-2.0), kokoro-onnx (MIT), mlx / mlx-whisper (MIT),
 faster-whisper (MIT), Qwen2.5 0.5B (Apache-2.0) and Tauri (MIT/Apache-2.0). Kokoro's pronunciation uses espeak-ng
-(GPL-3.0), which the installers include; its source is at https://github.com/espeak-ng/espeak-ng.
+(GPL-3.0), which the installers include; its source is at https://github.com/espeak-ng/espeak-ng. Every bundled library's
+licence ships inside the installer (THIRD-PARTY-NOTICES.txt).
