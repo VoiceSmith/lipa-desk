@@ -15,6 +15,8 @@ from . import protocol
 from .action import Claim, NO
 from .agent import Agent, fits, wire_of
 
+WRITE_WAIT = 25  # Seconds lipa desk has to answer a write (the model may load the first time)
+
 
 class Mirror:
     """Its settings, as lipa desk keeps them: read here, and every change the agent makes sent back to be kept."""
@@ -37,9 +39,29 @@ class Host:
         self.store, self.in_app, self.session, self.home, self.on = store, in_app, None, home, on
         self.send = send
         self.http = lambda: self.session
+        self.writing: dict = {}  # Its writes waiting for lipa desk's answer, by id
+        self.next_id = 0
 
     def tell_app(self, line: str) -> None:
         self.send({"type": "app", "line": line})
+
+    async def write(self, prompt: str, longest: int = 200) -> str:
+        """Text from the brain chosen in Settings, on this computer; "" when it is Simple rules, or it takes too long."""
+        self.next_id += 1
+        id_, future = self.next_id, asyncio.get_running_loop().create_future()
+        self.writing[id_] = future
+        self.send({"type": "write", "id": id_, "prompt": prompt, "longest": longest})
+        try:
+            return await asyncio.wait_for(future, WRITE_WAIT)
+        except asyncio.TimeoutError:
+            return ""
+        finally:
+            self.writing.pop(id_, None)
+
+    def written(self, m: dict) -> None:
+        future = self.writing.get(m.get("id"))
+        if future and not future.done():
+            future.set_result(m.get("text") if isinstance(m.get("text"), str) else "")
 
 
 def agent_class(module: str) -> "type[Agent]":
@@ -150,6 +172,8 @@ async def serve(module: str, out) -> None:
             elif kind == "on":
                 host.on = m.get("on") is not False
                 status()
+            elif kind == "written":
+                host.written(m)
     finally:
         if watcher:
             watcher.cancel()

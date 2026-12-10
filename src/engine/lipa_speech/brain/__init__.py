@@ -37,6 +37,10 @@ class RulesThenModel:
         """The agents' rules were asked first (their claims); this is only for the maybes: the model, once."""
         return await self.model.choose(text, skills)
 
+    async def write(self, prompt: str, longest: int = 200) -> str:
+        """Text for an agent (lipa_core.Host.write): the model's; rules write nothing."""
+        return await self.model.write(prompt, longest)
+
 
 runners = qwen.runners  # How models can run on this computer: mlx, gguf
 

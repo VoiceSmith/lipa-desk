@@ -22,6 +22,7 @@ from lipa_core.agent import PAGES, TEXT_MAX, default_of, fits, spec_of, wire_of
 
 CAN_WAIT = 1.0     # Seconds an agent has to answer "can you?" before it counts as no
 DO_WAIT = 30.0     # And to do it (a web page may be slow)
+WRITE_LONGEST = 1000  # The most an agent may ask a write for
 RESTARTS = (1, 2, 5, 10, 30, 60)  # Seconds before starting a crashed agent again, longer each time it crashes
 APP_LINES = ("LIPA_PLAYER ",)  # What an agent may tell the desktop app
 ANSWER_WAIT = 30  # Seconds to answer "which one?" before the question is dropped
@@ -82,6 +83,7 @@ class Remote:
         self.waiting: dict = {}
         self.next_id, self.crashes, self.stopping = 0, 0, False
         self.ready = asyncio.Event()
+        self.writer = None  # async (prompt, longest) -> str: the brain chosen in Settings (server.make_app sets it)
 
     def page(self, name: str) -> "Path | None":
         path = self.folder / "ui" / name
@@ -150,10 +152,23 @@ class Remote:
             self.store.set(self.skills.name, m["key"], m["value"])
         elif kind == "app" and isinstance(m.get("line"), str) and m["line"].startswith(APP_LINES) and "\n" not in m["line"]:
             self.tell_app(m["line"])
+        elif kind == "write" and isinstance(m.get("prompt"), str):
+            asyncio.create_task(self.writing(m))
         elif kind in ("claim", "said"):
             future = self.waiting.pop(m.get("id"), None)
             if future and not future.done():
                 future.set_result(m)
+
+    async def writing(self, m: dict) -> None:
+        """Its write, answered with what the brain wrote: "" without a model brain, or if it fails."""
+        longest = m.get("longest") if isinstance(m.get("longest"), int) else 200
+        longest = max(1, min(longest, WRITE_LONGEST))
+        try:
+            text = await self.writer(m["prompt"], longest) if self.writer else ""
+        except Exception as e:
+            print(f"lipa-speech: couldn't write for {self.skills.name}: {e}", flush=True)
+            text = ""
+        self.send({"type": "written", "id": m.get("id"), "text": (text or "")[:longest].strip()})
 
     async def ask(self, message: dict, wait: float) -> "dict | None":
         if self.state != "running":

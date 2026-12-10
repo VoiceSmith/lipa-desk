@@ -6,13 +6,21 @@
 <link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
 </head>
 <body>
+<label for="writes">Writes</label>
+<select id="writes">
+  <option value="story">A short story about it (about 200 letters)</option>
+  <option value="said">Your words, as you said them</option>
+</select>
 <label for="ending">Add to every post</label>
 <input id="ending" maxlength="60" placeholder="#buildinpublic" autocomplete="off">
 <div class="hint">Say “Write a tweet saying good morning everyone”. X's new-post window opens in your browser with it written;
-  you check it and press Post. It never posts for you.</div>
+  you check it and press Post. It never posts for you. The story needs a model brain (Settings › Brain): with Simple rules
+  it writes your words as said.</div>
 <script src="/lipa-speech/kit/lipa.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
+  lipa.settings.on((s) => { $('writes').value = s.writes || 'story'; });
+  $('writes').onchange = () => lipa.settings.set('writes', $('writes').value);
   lipa.settings.on((s) => { if (document.activeElement !== $('ending')) $('ending').value = s.ending || ''; });
   $('ending').onchange = () => lipa.settings.set('ending', $('ending').value.trim());
   $('ending').onkeydown = (e) => { if (e.key === 'Enter') $('ending').blur(); };

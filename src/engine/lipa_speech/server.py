@@ -118,6 +118,15 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     agents = [a if isinstance(a, (crew.Remote, crew.Local)) else
               crew.Local(a, on=lambda a=a: a.skills.name not in settings.off) for a in agents or []]
     system = {a.skills.name for a in agents if a.skills.kind == "system"}
+
+    async def write(prompt: str, longest: int) -> str:
+        """An agent's write (lipa_core.Host.write): the brain chosen in Settings, if it has a model; "" with Simple rules."""
+        brain = brains.get(settings.brain)
+        return await brain.write(prompt, longest) if brain is not None and hasattr(brain, "write") else ""
+
+    for a in agents:
+        if isinstance(a, crew.Remote):
+            a.writer = write
     choices = crew.Choices(settings.picks, save=lambda: settings.save(settings_path) if settings_path else None)
     greetings: dict[str, str] = {}
     loading = loading or Loading(ready=True)

@@ -82,3 +82,11 @@ class StartsOffTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FitTests(unittest.TestCase):
+    def test_fit(self):
+        from lipa_speech.brain.qwen import fit
+        self.assertEqual(fit(' "Hello   world." ', 200), "Hello world.")
+        self.assertEqual(fit("One two three. Four five six seven eight nine.", 24), "One two three.")
+        self.assertEqual(fit("aaaa bbbb cccc dddd eeee ffff", 12), "aaaa bbbb")

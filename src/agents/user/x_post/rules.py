@@ -22,5 +22,5 @@ def understand(text: str) -> "Action | None":
     for pattern in PATTERNS:
         m = pattern.match(t)
         if m:
-            return Action("write", (m.groupdict().get("text") or "").strip())
+            return Action("tweet", (m.groupdict().get("text") or "").strip())
     return None

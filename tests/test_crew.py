@@ -281,6 +281,7 @@ kind: user
 ## Tools
 
 - `ping()`: nothing
+- `story(target)`: asks lipa desk's brain to write
 """
 TICKER = """from pathlib import Path
 from lipa_core import Agent
@@ -289,12 +290,19 @@ class Ticker(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")
     WATCH = 0.05
 
-    def __init__(self, **kw):
+    def __init__(self, write=None, **kw):
         super().__init__(**kw)
-        self.n = 0
+        self.n, self.write = 0, write
+
+    @classmethod
+    def start(cls, host):
+        return cls(http=host.http, settings=host.store, write=host.write)
 
     async def ping(self):
         return "pong"
+
+    async def story(self, target):
+        return "wrote: " + await self.write(target, 12)
 
     def watch(self):
         self.n += 1
@@ -332,6 +340,29 @@ class WatchTests(unittest.IsolatedAsyncioTestCase):
             stopped = r.status().get("n", 0)
             await asyncio.sleep(0.4)
             self.assertEqual(r.status().get("n", 0), stopped)
+
+    async def test_an_agent_asks_the_brain_to_write_through_lipa_desk(self):
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tickers" / "ticker").mkdir(parents=True)
+            (Path(d) / "tickers" / "__init__.py").write_text("")
+            (Path(d) / "tickers" / "ticker" / "SKILL.md").write_text(TICKER_SKILL)
+            (Path(d) / "tickers" / "ticker" / "__init__.py").write_text(TICKER)
+            sys.path.insert(0, d)
+            self.addCleanup(sys.path.remove, d)
+            r = crew.Remote(Path(d) / "tickers" / "ticker", "tickers.ticker", Settings())
+            await r.start()
+            self.addAsyncCleanup(r.stop)
+            await asyncio.wait_for(r.ready.wait(), 30)
+            self.assertEqual(await r.do(Action("story", "a cat")), "wrote: ")  # No brain that writes: nothing
+            asked = []
+
+            async def writer(prompt, longest):
+                asked.append((prompt, longest))
+                return "Once upon a time, a cat"
+            r.writer = writer
+            self.assertEqual(await r.do(Action("story", "a cat")), "wrote: Once upon a")  # Cut to the longest asked
+            self.assertEqual(asked, [("a cat", 12)])
 
 if __name__ == "__main__":
     unittest.main()

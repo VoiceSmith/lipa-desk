@@ -210,6 +210,10 @@ class Host(Protocol):
     def tell_app(self, line: str) -> None:
         """A line for the desktop app (YouTube: LIPA_PLAYER {...} for the player window). lipa desk passes on only those it allows."""
 
+    async def write(self, prompt: str, longest: int = 200) -> str:
+        """Text from the brain chosen in Settings, run on this computer, at most longest letters. "" when it is Simple rules
+        (no model), or the model fails: the agent then does without."""
+
 
 class Store(Protocol):
     """Where agents' settings are kept, by agent name and key."""

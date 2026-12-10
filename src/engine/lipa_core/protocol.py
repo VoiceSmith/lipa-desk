@@ -11,6 +11,7 @@ lipa desk -> agent
   {"type": "setting", "key": "plays", "value": "lyrics"}        changed in its settings page (lipa desk checked it)
   {"type": "event", "name": "player-closed"}                    something happened in the app
   {"type": "on", "on": false}                                   switched on or off in Settings › Agents
+  {"type": "written", "id": 3, "text": "..."}                   the answer to its write: "" when no model brain is chosen
 
 agent -> lipa desk
   {"type": "ready", "settings": {"plays": ["video", ...]}}      started: what its settings may be
@@ -20,6 +21,8 @@ agent -> lipa desk
   {"type": "set", "key": "plays", "value": "lyrics"}            it changed one of its settings ("lyrics mode"): keep it
   {"type": "status", "status": {...}}                           what its widget shows, after anything it was asked
   {"type": "app", "line": "LIPA_PLAYER {...}"}                  for the desktop app; lipa desk passes on only what it allows
+  {"type": "write", "id": 3, "prompt": "...", "longest": 200}   text from the brain chosen in Settings, on this computer:
+                                                                answered with written
 
 Its stdin closing means lipa desk is gone: the agent exits. Its stdout closing means the agent is gone: lipa desk carries on
 without it and starts it again.
@@ -28,8 +31,8 @@ import json
 
 from .action import Action, Claim
 
-TYPES_IN = ("hello", "can", "do", "taken", "setting", "event", "on")
-TYPES_OUT = ("ready", "claim", "said", "set", "status", "app")
+TYPES_IN = ("hello", "can", "do", "taken", "setting", "event", "on", "written")
+TYPES_OUT = ("ready", "claim", "said", "set", "status", "app", "write")
 
 
 def line(message: dict) -> str:

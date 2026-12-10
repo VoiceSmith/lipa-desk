@@ -37,8 +37,9 @@ answer, spoken here.
   - [Weather](src/agents/user/weather/README.md): "Will it rain tomorrow?", "Weather in London" (off until you switch it on)
   - [Find jobs on LinkedIn](src/agents/user/linkedin_jobs/README.md): "Apply for a job" opens LinkedIn Jobs, searched and
     filtered; you apply
-  - [Write a post on X](src/agents/user/x_post/README.md): "Write a tweet saying …" opens a new post with it written; you
-    press Post (off until you switch it on)
+  - [Write a post on X](src/agents/user/x_post/README.md): "Write a tweet saying …" opens a new post with a short story
+    about it (about 200 letters, written by the model brain; your words as said with Simple rules); you press Post (off
+    until you switch it on)
   Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.

@@ -86,14 +86,22 @@ class Qwen:
             (folder / ".complete").touch()
         return folder
 
-    def ask(self, prompt: str) -> str:
+    def ask(self, prompt: str, tokens: int = 48) -> str:
         if self.runner == "gguf":
-            out = self.model.create_chat_completion(messages=[{"role": "user", "content": prompt}], max_tokens=48, temperature=0)
+            out = self.model.create_chat_completion(messages=[{"role": "user", "content": prompt}], max_tokens=tokens, temperature=0)
             return out["choices"][0]["message"]["content"] or ""
         from mlx_lm import generate
         model, tokenizer = self.model
         prompt = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, tokenize=False)
-        return generate(model, tokenizer, prompt=prompt, max_tokens=48, verbose=False)
+        return generate(model, tokenizer, prompt=prompt, max_tokens=tokens, verbose=False)
+
+    async def write(self, prompt: str, longest: int = 200) -> str:
+        """Text for an agent (lipa_core.Host.write), at most longest letters, cut at a sentence's end; "" if it can't."""
+        if not await self.prepare():
+            return ""
+        async with self.lock:
+            out = await asyncio.to_thread(self.ask, prompt, longest // 3 + 16)  # A token is about 4 letters: room to finish
+        return fit(out, longest)
 
     async def understand(self, text: str, skills: "list[Skills] | None" = None) -> "Action | None":
         """skills: only these agents' (the agent asking); default every one it was taught."""
@@ -126,6 +134,16 @@ class Qwen:
             action = skills[0].parse(out)
             return (skills[0].name, action) if action else None
         return chosen(skills, out)
+
+
+def fit(text: str, longest: int) -> str:
+    """A model's text, tidied: one paragraph, no quotes around it, cut at the last sentence end that fits."""
+    text = " ".join(text.split()).strip().strip('"“”').strip()
+    if len(text) <= longest:
+        return text
+    cut = text[:longest]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "), cut.rfind("."), cut.rfind("!"), cut.rfind("?"))
+    return cut[:end + 1] if end > longest // 2 else cut[:cut.rfind(" ")].rstrip(",;:") if " " in cut else cut
 
 
 def runners() -> "list[str]":
