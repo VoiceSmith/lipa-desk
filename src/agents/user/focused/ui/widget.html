@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Focused's card on lipa desk's main screen: shown while it counts reels or minutes, toxic sites rest, it is paused,
+     or it needs something from you. Open Settings › Agents › Focused › Preview to see it with sample states. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+<style>
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row div { flex: 1; min-width: 0; }
+  .row b { display: block; }
+  .row button { padding: 9px 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="row">
+    <div><b id="title"></b><small class="muted" id="line"></small></div>
+    <button id="resume" hidden>Resume</button>
+  </div>
+</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const at = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  lipa.status((s) => {
+    const stopped = s.stopped_today ? `${s.stopped_today} stopped today` : '';
+    const counts = [s.reels_seen && `${s.reels_seen} of ${s.reels_limit} reels`, s.minutes_spent && `${s.minutes_spent} of ${s.minutes_limit} minutes`]
+      .filter(Boolean).join(' · ');
+    let title = counts ? `Focused · ${counts}` : 'Focused', line = stopped;
+    if (s.problem) [title, line] = ['Focused needs you', s.problem];
+    else if (s.paused_until) title = `Focused is paused until ${at(s.paused_until)}`;
+    else if (s.rest_until) title = `Toxic sites are resting until ${at(s.rest_until)}`;
+    $('title').textContent = title;
+    $('line').textContent = line;
+    $('resume').hidden = !s.paused_until;
+  });
+  $('resume').onclick = () => lipa.do('resume');
+</script>
+</body>
+</html>

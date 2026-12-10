@@ -1,5 +1,6 @@
 ---
 name: clock
+version: 1.0.0
 title: Tell the time, the date and the day
 icon: 🕒
 kind: system

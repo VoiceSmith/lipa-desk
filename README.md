@@ -29,8 +29,9 @@ answer, spoken here.
 ## Agents
 
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
-- **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause"). Switch
-  them on or off, change their settings and preview their card in Settings › Agents.
+- **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause") and
+  [Focused](src/agents/user/focused/README.md) (stops reels after ten, and long stays on toxic sites; Mac first).
+  Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
 Each agent runs in its own process, reaches only the sites it lists, and can't take lipa desk down with it.
@@ -48,7 +49,7 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-Latest installers: **0.2.3** · latest source: **0.2.13** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
+Latest installers: **0.2.3** · latest source: **0.2.14** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
@@ -108,7 +109,7 @@ src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
   agents/system/        system agents, always on (clock)
-  agents/user/          user agents, the skills you choose (youtube): add yours here
+  agents/user/          user agents, the skills you choose (focused, youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests
@@ -129,13 +130,16 @@ class YouTube(Agent):
 ```
 
 It inherits the rest: claiming a sentence from its rules, checking the action against `SKILL.md`, doing it, a web client
-that reaches only its listed sites, and defaults it may override (`listen`, `failed`, `status`, `event`, `taken`, `start`). It may add methods of
+that reaches only its listed sites, and defaults it may override (`listen`, `failed`, `status`, `event`, `taken`, `start`,
+`watch`). An agent that keeps watch in the background sets `WATCH` (seconds): its `watch()` then runs that often, in its own
+process, only while it is on (Focused: the browser's tabs, every two seconds). It may add methods of
 its own. It may not change `claim`, `handle` or `do`, so every action goes through the same checks. A broken contract (no
 `SKILL.md`, a tool without its method, other arguments) stops the engine as it starts, never at someone's command.
 
 `SKILL.md` is the one place its knowledge is written:
 
-- **front matter:** its name, its only sites (`network`), the word starts worth asking Qwen about (`cues`), the tools Qwen may name
+- **front matter:** its name, its own `version` (raise it when the agent changes), its only sites (`network`), the word starts worth asking Qwen about (`cues`), the tools Qwen may
+  name
 - **Tools:** what it can do, with each argument's allowed values, e.g. `control(target: pause|resume|next)`
 - **Examples:** a sentence and the tool it means. Qwen is shown them, and the tests check the Simple rules against every one
 
@@ -154,6 +158,7 @@ Its screen is its own, in `ui/`, all optional, written in plain HTML and CSS:
 - **`widget.html`:** its card on the Talk screen (YouTube: now playing, with ⏮ ⏸ ⏭). Its `status()` says when it shows.
 - **`settings.html`:** its page in Settings › Agents. **`preview.json`:** sample states for Preview, to design it without the real thing.
 - **`icon.svg`:** its icon in Settings › Agents.
+- **`tab.html`:** a page it may open in a browser tab, at lipa desk's own address (Focused: "Reels are off").
 
 lipa desk shows each page in a sandboxed frame that can't go online or read the app. The page talks to the app only through
 `lipa.js` (link it as `/lipa-speech/kit/lipa.js`; the app writes it into the page, which may load nothing else): `lipa.status(fn)`, `lipa.do(tool, target)` (checked like a voice command) and `lipa.settings`.
@@ -162,7 +167,7 @@ lipa desk shows each page in a sandboxed frame that can't go online or read the 
 Questions for the business ("Do you play live music?") never go to Qwen, which takes them for commands: they reach your agent.
 `LIPA_EVAL_QWEN=<models folder>` runs the real Qwen brain on hard phrasings in the tests.
 
-The YouTube and Clock agents' icons are from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0. The settings and preview icons are from [Feather](https://feathericons.com), MIT.
+The YouTube and Clock agents' icons (not Focused's) are from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0. The settings and preview icons are from [Feather](https://feathericons.com), MIT.
 
 The models download on first start into `~/.lipa-speech/models/` (see [models/README.md](models/README.md)), so
 neither this repository nor the installers carry them.

@@ -34,7 +34,7 @@ class YouTube(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")
     RULES = understand
     SETTINGS = {"plays": ("video", "music", "lyrics"),  # What YouTube plays: anything as asked, songs' official videos, lyrics videos
-                "play_in": ("browser", "app")}          # Where: the browser, or the desktop app's own player (pause, next by voice)
+                "play_in": ("app", "browser")}          # Where: the desktop app's own player (pause, next by voice), or the browser
 
     def __init__(self, http: "callable" = None, brain: "callable" = None, player=None, open_url=webbrowser.open,
                  enabled: "callable" = lambda: True, network: "tuple[str, ...]" = (), settings=None):

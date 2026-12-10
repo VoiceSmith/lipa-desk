@@ -134,7 +134,6 @@
 
   <nav class="tabs" role="tablist">
     <button class="on" data-tab="talk" role="tab">🎙 Talk</button>
-    <button data-tab="focus" role="tab">🎧 Focus</button>
     <button data-tab="settings" role="tab">⚙ Settings</button>
   </nav>
 
@@ -165,10 +164,6 @@
       <button class="lipa-link">Build your voice agent →</button>
       <small>On lipa.live. No code, ready in minutes.</small>
     </div>
-  </section>
-
-  <section data-pane="focus" hidden>
-    <div class="card talk"><h3>Focus</h3><div class="hint">Coming soon.</div></div>
   </section>
 
   <section data-pane="settings" hidden>
@@ -427,7 +422,7 @@ function showAgents(agents) {
     const a = agents.find(x => x.name === opened);
     if (!a) return closeAgent();
     $('agentTitle').innerHTML = `<span class="icon" style="display:inline-block;vertical-align:-3px">${icon(a)}</span> ${esc(a.title)}`;
-    $('agentAbout').textContent = a.description;
+    $('agentAbout').textContent = `${a.description} Version ${a.version}.`;
     $('agentSwitch').hidden = a.kind === 'system';
     $('agentSwitch').classList.toggle('on', a.on);
     $('agentSwitch').ariaChecked = a.on;

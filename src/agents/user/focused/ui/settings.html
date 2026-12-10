@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Focused's settings page, in Settings › Agents › Focused. Its settings are declared in ../tools.py (SETTINGS). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+<style>
+  .now { padding: 12px 14px; border-radius: 12px; background: var(--soft); margin-bottom: 4px; }
+  .now b { display: block; }
+  .pause { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .problem { color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="now"><b id="now"></b><small class="muted" id="today"></small></div>
+<div class="pause">
+  <button data-pause="15">Pause 15 min</button>
+  <button data-pause="60">Pause 1 hour</button>
+  <button id="resume" class="main" hidden>Resume</button>
+</div>
+
+<label for="reels">Reels and shorts</label>
+<select id="reels">
+  <option value="5">Stop after 5 reels</option>
+  <option value="10">Stop after 10 reels</option>
+  <option value="20">Stop after 20 reels</option>
+  <option value="0">Stop them at once</option>
+  <option value="allow">Don't count them</option>
+</select>
+
+<label for="minutes">Time on toxic sites</label>
+<select id="minutes">
+  <option value="5">Stop after 5 minutes</option>
+  <option value="10">Stop after 10 minutes</option>
+  <option value="15">Stop after 15 minutes</option>
+  <option value="30">Stop after 30 minutes</option>
+  <option value="off">Don't count it</option>
+</select>
+<div class="hint">Toxic sites: YouTube, Instagram, Facebook, LinkedIn and game sites. Every other tab is ignored. After a
+  stop, they rest for 5 minutes. Safari, Chrome, Brave, Edge and Arc on a Mac; nothing leaves your computer. Say “Pause focus
+  for 15 minutes” or “Focus back on”.</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const at = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  for (const id of ['reels', 'minutes']) {
+    lipa.settings.on((s) => { if (document.activeElement !== $(id)) $(id).value = s[id]; });
+    $(id).onchange = () => { lipa.settings.set(id, $(id).value); $(id).blur(); };
+  }
+  lipa.status((s) => {
+    const now = $('now');
+    now.classList.toggle('problem', !!s.problem);
+    now.textContent = s.off ? 'Off: switch it on above to keep watch' : s.problem
+      || (s.paused_until ? `Paused until ${at(s.paused_until)}`
+      : s.rest_until ? `Toxic sites are resting until ${at(s.rest_until)}`
+      : [s.reels_seen && `${s.reels_seen} of ${s.reels_limit} reels`, s.minutes_spent && `${s.minutes_spent} of ${s.minutes_limit} minutes`]
+          .filter(Boolean).join(' · ') || 'Keeping watch');
+    $('today').textContent = `${s.stopped_today || 0} stopped today`;
+    $('resume').hidden = !s.paused_until;
+  });
+  document.querySelectorAll('[data-pause]').forEach((b) => { b.onclick = () => lipa.do('pause', b.dataset.pause); });
+  $('resume').onclick = () => lipa.do('resume');
+</script>
+</body>
+</html>

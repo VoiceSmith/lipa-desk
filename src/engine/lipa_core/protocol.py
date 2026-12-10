@@ -2,12 +2,15 @@
 so an agent could be written in any language that reads and writes lines.
 
 lipa desk -> agent
-  {"type": "hello", "settings": {...}, "in_app": bool}         first, once: its saved settings, and where it runs
+  {"type": "hello", "settings": {...}, "in_app": bool, "on": bool, "home": "http://127.0.0.1:8045"}
+                                                                first, once: its saved settings, where it runs, whether it
+                                                                is switched on, and lipa desk's own address
   {"type": "can", "id": 1, "text": "play some jazz"}           "can you?": answer with a claim, at once, doing nothing
   {"type": "do", "id": 2, "tool": "play", "target": "jazz", "style": ""}   do it: answer with said
   {"type": "taken", "by": "youtube", "text": "..."}             another agent is doing what was just said
   {"type": "setting", "key": "plays", "value": "lyrics"}        changed in its settings page (lipa desk checked it)
   {"type": "event", "name": "player-closed"}                    something happened in the app
+  {"type": "on", "on": false}                                   switched on or off in Settings › Agents
 
 agent -> lipa desk
   {"type": "ready", "settings": {"plays": ["video", ...]}}      started: what its settings may be
@@ -25,7 +28,7 @@ import json
 
 from .action import Action, Claim
 
-TYPES_IN = ("hello", "can", "do", "taken", "setting", "event")
+TYPES_IN = ("hello", "can", "do", "taken", "setting", "event", "on")
 TYPES_OUT = ("ready", "claim", "said", "set", "status", "app")
 
 

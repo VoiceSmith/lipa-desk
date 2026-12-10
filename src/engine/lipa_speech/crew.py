@@ -59,12 +59,16 @@ class Local:
     def event(self, name: str) -> None:
         self.agent.event(name)
 
+    def switched(self) -> None:
+        pass
+
 
 class Remote:
     """An agent in its own process."""
 
-    def __init__(self, folder: Path, module: str, store, on=lambda: True, in_app: bool = False, tell_app=print):
+    def __init__(self, folder: Path, module: str, store, on=lambda: True, in_app: bool = False, tell_app=print, home: str = ""):
         self.folder, self.module, self.store, self.on, self.in_app, self.tell_app = folder, module, store, on, in_app, tell_app
+        self.home = home  # lipa desk's own address, for its tab.html
         self.skills = skill.load(folder / "SKILL.md", rules=lambda text: None)  # What it teaches the brain; its code runs there
         self.schema: dict = {}  # Its settings' choices, from its ready message
         self.cached: dict = {}  # Its last status
@@ -100,7 +104,9 @@ class Remote:
         windows = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # CREATE_NO_WINDOW: no console pops up
         self.proc = await asyncio.create_subprocess_exec(*self.command(), stdin=asyncio.subprocess.PIPE,
                                                          stdout=asyncio.subprocess.PIPE, env=env, limit=1 << 20, **windows)
-        self.send({"type": "hello", "settings": dict(self.store.values_of(self.skills.name)), "in_app": self.in_app})
+        self.was_on = self.is_on()
+        self.send({"type": "hello", "settings": dict(self.store.values_of(self.skills.name)), "in_app": self.in_app,
+                   "on": self.was_on, "home": self.home})
         asyncio.create_task(self.reading(self.proc))
 
     def send(self, message: dict) -> None:
@@ -190,6 +196,15 @@ class Remote:
 
     def event(self, name: str) -> None:
         self.send({"type": "event", "name": name})
+
+    def is_on(self) -> bool:
+        return self.skills.kind == "system" or bool(self.on())
+
+    def switched(self) -> None:
+        """Settings › Agents may have switched it on or off: tell it, so it keeps watch only while on."""
+        if self.is_on() != getattr(self, "was_on", None):
+            self.was_on = self.is_on()
+            self.send({"type": "on", "on": self.was_on})
 
 
 def found(folder: Path) -> "list[tuple[Path, str]]":

@@ -382,10 +382,10 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_settings_list_the_agents_and_their_switches(self):
         agents = (await (await self.client.get("/lipa-speech/settings")).json())["agents"]
-        self.assertEqual(agents, [{"name": "youtube", "title": "Play songs and videos on YouTube", "icon": "▶️", "kind": "user",
+        self.assertEqual(agents, [{"name": "youtube", "version": "1.0.0", "title": "Play songs and videos on YouTube", "icon": "▶️", "kind": "user",
                                    "description": SKILLS.description, "on": True,
                                    "icon_url": "/lipa-speech/agents/youtube/icon.svg", "widget": True, "settings_page": True,
-                                   "settings": {"plays": "video", "play_in": "browser"},
+                                   "settings": {"plays": "video", "play_in": "app"},
                                    "status": {"visible": False, "in_app": False, "playing": False, "title": "", "muted": False},
                                    "state": "running"}])
         r = await self.client.get("/lipa-speech/agents/youtube/icon.svg")
@@ -549,6 +549,7 @@ class CoreTests(unittest.IsolatedAsyncioTestCase):
 
         lamp = """---
 name: lamp
+version: 1.0.0
 network:
 cues: lamp
 model: switch
@@ -638,6 +639,7 @@ class SkillTests(unittest.IsolatedAsyncioTestCase):
         from lipa_core import Agent
         lamp_md = """---
 name: lamp
+version: 1.0.0
 network:
 cues: lamp
 model: switch

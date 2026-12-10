@@ -1,0 +1,7 @@
+{
+  "Counting": {"off": false, "visible": true, "paused_until": 0, "rest_until": 0, "reels_seen": 6, "reels_limit": 10, "minutes_spent": 4, "minutes_limit": 10, "stopped_today": 1, "problem": ""},
+  "Resting": {"off": false, "visible": true, "paused_until": 0, "rest_until": 1797500700000, "reels_seen": 0, "reels_limit": 10, "minutes_spent": 0, "minutes_limit": 10, "stopped_today": 2, "problem": ""},
+  "Paused": {"off": false, "visible": true, "paused_until": 1797500700000, "rest_until": 0, "reels_seen": 0, "reels_limit": 10, "minutes_spent": 0, "minutes_limit": 10, "stopped_today": 2, "problem": ""},
+  "Needs permission": {"off": false, "visible": true, "paused_until": 0, "rest_until": 0, "reels_seen": 0, "reels_limit": 10, "minutes_spent": 0, "minutes_limit": 10, "stopped_today": 0, "problem": "Allow lipa desk to control Google Chrome: System Settings › Privacy & Security › Automation."},
+  "Keeping watch": {"off": false, "visible": false, "paused_until": 0, "rest_until": 0, "reels_seen": 0, "reels_limit": 10, "minutes_spent": 0, "minutes_limit": 10, "stopped_today": 5, "problem": ""}
+}

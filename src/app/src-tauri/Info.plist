@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>lipa desk listens so you can talk to your agent. What you say is turned into text on this computer.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Focused, when you switch it on, looks at your browser's tabs to stop reels and long scrolling. Nothing leaves this computer.</string>
 </dict>
 </plist>

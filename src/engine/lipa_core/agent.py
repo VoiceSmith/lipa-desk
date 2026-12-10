@@ -11,8 +11,12 @@ default only where it says so below.
             ...
             return f"Lamp {target}."
 
+An agent may also keep watch in the background (Focused: the browser's tabs): WATCH is how often, in seconds, its watch() runs,
+in its own process, only while it is switched on.
+
 Its screen is its own too, in a ui/ folder beside its SKILL.md, all optional: widget.html (its card on the main screen, shown in Preview with
-preview.json's sample states), settings.html (its settings page) and icon.svg. The app mounts them in sandboxed frames that
+preview.json's sample states), settings.html (its settings page), icon.svg, and tab.html (a page it may open in a browser
+tab, at lipa desk's own address: Focused's "Reels are off"). The app mounts them in sandboxed frames that
 can't go online; they talk to it only through lipa.js (lipa_core/kit). SETTINGS declares what its settings may be.
 
 Each agent runs in its own process (runner.py), started by lipa desk: every sentence is broadcast to every agent that is on,
@@ -32,7 +36,7 @@ from .skill import Skills
 from .web import Web
 
 SORRY = "Sorry, I couldn't do that."
-PAGES = ("widget.html", "settings.html", "preview.json", "icon.svg")  # An agent's own files the app may show, in its ui/ folder
+PAGES = ("widget.html", "settings.html", "preview.json", "icon.svg", "tab.html")  # An agent's own files the app may show, in its ui/ folder
 FINAL = ("handle", "do", "claim")  # The same for every agent: how a sentence becomes a checked action
 
 
@@ -40,6 +44,7 @@ class Agent:
     SKILL: ClassVar[Path]                              # Required: the agent's SKILL.md
     RULES: ClassVar["Callable[[str], Action | None]"]  # Optional: its Simple rules (a function); without them only a model understands it
     SETTINGS: ClassVar["dict[str, tuple[str, ...]]"] = {}  # Optional: each setting's choices, the first the default
+    WATCH: ClassVar[float] = 0                         # Optional: run watch() every this many seconds while on (0: never)
     skills: ClassVar[Skills]                           # Read from SKILL when the class is defined
 
     def __init_subclass__(cls, **kwargs):
@@ -70,7 +75,7 @@ class Agent:
         player window)."""
         return cls(http=host.http, settings=host.store)
 
-    # Defaults every agent inherits. Override listen, failed, status, event or taken; keep claim, handle and do as they are.
+    # Defaults every agent inherits. Override listen, failed, status, event, taken or watch; keep claim, handle and do as they are.
 
     def claim(self, text: str) -> Claim:
         """"Can you?": from its own listen() and rules only, at once, doing nothing. The engine broadcasts each sentence to every
@@ -122,6 +127,10 @@ class Agent:
     def event(self, name: str) -> None:
         """Something happened in the app it may care about (YouTube: "player-closed"). Default: nothing."""
 
+    def watch(self) -> None:
+        """Every WATCH seconds while it is switched on, in a thread of its own process (it may wait on the computer: Focused
+        asks the browsers for their tabs). Its status is sent again if it changed. Default: nothing."""
+
     def taken(self, by: str, text: str) -> None:
         """Another agent is doing what was just said. Default: nothing."""
 
@@ -168,6 +177,7 @@ class Host(Protocol):
     http: "Callable"         # its web session, used through Web, only to its sites
     store: "Store"           # its settings, kept by lipa desk
     in_app: bool             # inside the desktop app (not the engine on its own)
+    home: str                # lipa desk's own address ("http://127.0.0.1:8045"), where its tab.html is
 
     def tell_app(self, line: str) -> None:
         """A line for the desktop app (YouTube: LIPA_PLAYER {...} for the player window). lipa desk passes on only those it allows."""

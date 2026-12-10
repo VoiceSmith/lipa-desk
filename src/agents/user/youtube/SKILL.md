@@ -1,5 +1,6 @@
 ---
 name: youtube
+version: 1.0.0
 title: Play songs and videos on YouTube
 icon: ▶️
 kind: user

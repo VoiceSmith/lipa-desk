@@ -33,8 +33,8 @@ class Mirror:
 class Host:
     """What lipa desk gives the agent (lipa_core.Host)."""
 
-    def __init__(self, store: Mirror, in_app: bool, send):
-        self.store, self.in_app, self.session = store, in_app, None
+    def __init__(self, store: Mirror, in_app: bool, send, home: str = "", on: bool = True):
+        self.store, self.in_app, self.session, self.home, self.on = store, in_app, None, home, on
         self.send = send
         self.http = lambda: self.session
 
@@ -94,12 +94,31 @@ async def serve(module: str, out) -> None:
         hello = m if m and m["type"] == "hello" else None
     cls = agent_class(module)
     store = Mirror(cls.skills.name, hello.get("settings") or {}, send)
-    host = Host(store, bool(hello.get("in_app")), send)
+    host = Host(store, bool(hello.get("in_app")), send, str(hello.get("home") or ""), hello.get("on") is not False)
     host.session = aiohttp.ClientSession(auto_decompress=True)
     agent = cls.start(host)
+    agent.enabled = lambda: host.on  # Switched on or off in Settings › Agents, as lipa desk tells it
     status = lambda: send({"type": "status", "status": agent.status()})
     send({"type": "ready", "settings": {k: list(v) for k, v in cls.SETTINGS.items()}})
     status()
+
+    async def watching() -> None:
+        """watch() every WATCH seconds while it is on; its status sent when it changes. A mistake in it is logged, not fatal."""
+        last = agent.status()
+        while True:
+            await asyncio.sleep(cls.WATCH)
+            if not host.on:
+                continue
+            try:
+                await asyncio.to_thread(agent.watch)
+            except Exception as e:
+                print(f"lipa-speech: {cls.skills.name} couldn't watch: {e}", flush=True)
+            now = agent.status()
+            if now != last:
+                last = now
+                status()
+
+    watcher = asyncio.create_task(watching()) if cls.WATCH > 0 else None
 
     async def doing(m: dict) -> None:
         action = protocol.action_of({"kind": m.get("tool"), "target": m.get("target"), "style": m.get("style")})
@@ -128,5 +147,10 @@ async def serve(module: str, out) -> None:
                 status()
             elif kind == "taken":
                 agent.taken(str(m.get("by", "")), str(m.get("text", "")))
+            elif kind == "on":
+                host.on = m.get("on") is not False
+                status()
     finally:
+        if watcher:
+            watcher.cancel()
         await host.session.close()

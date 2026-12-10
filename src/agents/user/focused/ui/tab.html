@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- The calm page Focused puts in place of a reel or a feed, served by lipa desk on this computer. It loads nothing. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focused</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; align-items: center; justify-content: center; background: #f6f5ff; color: #11111b;
+         font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; text-align: center; }
+  main { max-width: 520px; padding: 32px; }
+  .dot { width: 64px; height: 64px; margin: 0 auto 24px; border-radius: 50%; border: 6px solid #4f46e5;
+         box-shadow: inset 0 0 0 10px #f6f5ff, inset 0 0 0 16px #4f46e5; animation: breathe 6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.15); } }
+  h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.01em; }
+  p { margin: 0; color: #55556a; }
+  small { display: block; margin-top: 28px; color: #8a8aa0; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="dot"></div>
+  <h1 id="title">Reels are off.</h1>
+  <p id="line">Back to what matters.</p>
+  <small>Focused, in lipa desk. Pause it there, or say “Pause focus for 15 minutes”.</small>
+</main>
+<script>
+  const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+  const until = Number(q.get('until')) || 0;
+  const back = until > Date.now() ? ` Back at ${new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '';
+  const pages = {
+    reels: [Number(q.get('reels')) ? `That's ${q.get('reels')} reels.` : 'Reels are off.', 'Enough for now. Back to what matters.'],
+    time: [`That's ${q.get('minutes') || 10} minutes.`, 'Take a breath, stretch, look away.'],
+    rest: ['Taking a short break.', 'Back to what matters.'],
+  };
+  const [title, line] = pages[q.get('why')] || pages.reels;
+  $('title').textContent = title;
+  $('line').textContent = line + back;
+</script>
+</body>
+</html>

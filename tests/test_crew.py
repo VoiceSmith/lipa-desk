@@ -205,7 +205,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             self.fail("the agent outlived lipa desk")
 
     def test_every_agent_in_the_folder_is_found_system_first(self):
-        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.youtube"])
+        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.focused", "agents.user.youtube"])
 
     def test_only_lipa_desks_own_system_agents_are_system_agents(self):
         youtube = (AGENTS / "user" / "youtube" / "SKILL.md").read_text()
@@ -225,6 +225,71 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             put("user", "other", youtube)  # Says it is youtube from another folder
             put("user", "broken", "no front matter")
             self.assertEqual([m for _, m in crew.found(root)], ["agents.system.clock", "agents.user.youtube"])
+
+
+TICKER_SKILL = """---
+name: ticker
+version: 1.0.0
+title: Ticks
+kind: user
+---
+
+# Ticker
+
+## Tools
+
+- `ping()`: nothing
+"""
+TICKER = """from pathlib import Path
+from lipa_core import Agent
+
+class Ticker(Agent):
+    SKILL = Path(__file__).with_name("SKILL.md")
+    WATCH = 0.05
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.n = 0
+
+    async def ping(self):
+        return "pong"
+
+    def watch(self):
+        self.n += 1
+
+    def status(self):
+        return {"n": self.n}
+"""
+
+
+class WatchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_an_agent_keeps_watch_in_its_own_process_only_while_on(self):
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tickers" / "ticker").mkdir(parents=True)
+            (Path(d) / "tickers" / "__init__.py").write_text("")
+            (Path(d) / "tickers" / "ticker" / "SKILL.md").write_text(TICKER_SKILL)
+            (Path(d) / "tickers" / "ticker" / "__init__.py").write_text(TICKER)
+            sys.path.insert(0, d)
+            self.addCleanup(sys.path.remove, d)
+            on = [False]
+            r = crew.Remote(Path(d) / "tickers" / "ticker", "tickers.ticker", Settings(), on=lambda: on[0])
+            await r.start()
+            self.addAsyncCleanup(r.stop)
+            await asyncio.wait_for(r.ready.wait(), 30)
+            await asyncio.sleep(0.4)
+            self.assertEqual(r.status().get("n", 0), 0)  # Off: it doesn't watch
+            on[0] = True
+            r.switched()
+            await asyncio.sleep(0.6)
+            ticks = r.status().get("n", 0)
+            self.assertGreater(ticks, 2)
+            on[0] = False
+            r.switched()
+            await asyncio.sleep(0.3)
+            stopped = r.status().get("n", 0)
+            await asyncio.sleep(0.4)
+            self.assertEqual(r.status().get("n", 0), stopped)
 
 if __name__ == "__main__":
     unittest.main()

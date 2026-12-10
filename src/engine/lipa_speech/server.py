@@ -184,7 +184,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     def listed() -> list:
         """Settings › Agents: system agents first, then user agents, each with its switch."""
-        rows = [{"name": a.skills.name, "title": a.skills.title, "icon": a.skills.icon, "kind": a.skills.kind,
+        rows = [{"name": a.skills.name, "version": a.skills.version, "title": a.skills.title, "icon": a.skills.icon, "kind": a.skills.kind,
                  "description": a.skills.description, "on": a.skills.kind == "system" or a.skills.name not in settings.off,
                  **({"icon_url": f"/lipa-speech/agents/{a.skills.name}/icon.svg"} if a.page("icon.svg") else {}),
                  "widget": bool(a.page("widget.html")), "settings_page": bool(a.page("settings.html")),
@@ -280,6 +280,8 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
         think()
+        for a in agents:  # Switched on or off: each is told, so it keeps watch only while on
+            a.switched()
         if "start_at_login" in changes:
             print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # The desktop app turns it on or off
         if settings_path:
@@ -470,7 +472,7 @@ def main() -> None:
     holder: dict = {}
     store = Saved(settings, path)
     agents = [crew.Remote(folder, module, store, on=lambda name=folder.name: name not in settings.off, in_app=in_app,
-                          tell_app=lambda line: print(line, flush=True))
+                          tell_app=lambda line: print(line, flush=True), home=f"http://{host}:{port}")
               for folder, module in crew.found(Path(found_agents.__file__).parent)]
     def tell(name):  # The app's player window closing, told to every agent (from the thread reading the app's pipe)
         loop = holder.get("loop")
