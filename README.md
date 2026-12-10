@@ -29,9 +29,14 @@ answer, spoken here.
 ## Agents
 
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
-- **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause") and
-  [Focused](src/agents/user/focused/README.md) (stops reels after ten, and long stays on toxic sites; Mac first) and
-  [Weather](src/agents/user/weather/README.md) ("Will it rain tomorrow?", "Weather in London").
+- **User agents** add the skills you choose:
+  - [YouTube](src/agents/user/youtube/README.md): "Play lo-fi jazz", "Pause"
+  - [Focused](src/agents/user/focused/README.md): stops reels after ten, and long stays on toxic sites (Mac first)
+  - [Weather](src/agents/user/weather/README.md): "Will it rain tomorrow?", "Weather in London" (off until you switch it on)
+  - [Find jobs on LinkedIn](src/agents/user/linkedin_jobs/README.md): "Apply for a job" opens LinkedIn Jobs, searched and
+    filtered; you apply
+  - [Write a post on X](src/agents/user/x_post/README.md): "Write a tweet saying …" opens a new post with it written; you
+    press Post
   Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
@@ -112,7 +117,7 @@ src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
   agents/system/        system agents, always on (clock)
-  agents/user/          user agents, the skills you choose (focused, weather, youtube): add yours here
+  agents/user/          user agents, the skills you choose (focused, linkedin_jobs, weather, x_post, youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests

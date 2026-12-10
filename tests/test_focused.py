@@ -86,7 +86,8 @@ class KindTests(unittest.TestCase):
     def test_every_other_tab_is_ignored(self):
         for url in ["https://mail.google.com/", "https://github.com/lipalive/lipa-desk", "https://music.youtube.com/",
                     "https://x.com/home", "https://www.reddit.com/", "https://www.tiktok.com/", "https://notyoutube.com/shorts/x",
-                    "http://127.0.0.1:8045/lipa-speech/agents/focused/tab.html?why=reels", "about:blank", "", "not a url"]:
+                    "http://127.0.0.1:8045/lipa-speech/agents/focused/tab.html?why=reels", "about:blank", "", "not a url",
+                    "https://www.linkedin.com/jobs/search/?keywords=python", "https://www.linkedin.com/jobs/view/123"]:
             self.assertIsNone(kind_of(url), url)
 
 

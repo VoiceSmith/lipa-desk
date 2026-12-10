@@ -247,7 +247,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             self.fail("the agent outlived lipa desk")
 
     def test_every_agent_in_the_folder_is_found_system_first(self):
-        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.focused", "agents.user.weather", "agents.user.youtube"])
+        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.focused", "agents.user.linkedin_jobs", "agents.user.weather", "agents.user.x_post", "agents.user.youtube"])
 
     def test_only_lipa_desks_own_system_agents_are_system_agents(self):
         youtube = (AGENTS / "user" / "youtube" / "SKILL.md").read_text()

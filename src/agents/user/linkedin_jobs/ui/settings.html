@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Find jobs on LinkedIn, its settings page in Settings › Agents. Its settings are declared in ../tools.py (SETTINGS). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+</head>
+<body>
+<label for="role">Your role</label>
+<input id="role" maxlength="60" placeholder="Python developer" autocomplete="off">
+<label for="location">Where</label>
+<input id="location" maxlength="60" placeholder="Pune, or leave empty for anywhere" autocomplete="off">
+<label for="posted">Posted</label>
+<select id="posted">
+  <option value="day">Past 24 hours</option>
+  <option value="week">Past week</option>
+  <option value="month">Past month</option>
+  <option value="any">Any time</option>
+</select>
+<label for="workplace">Workplace</label>
+<select id="workplace">
+  <option value="any">Any</option>
+  <option value="remote">Remote</option>
+  <option value="hybrid">Hybrid</option>
+  <option value="on-site">On-site</option>
+</select>
+<div class="hint">Say “Apply for a job”, or name a role: “Apply for a data analyst job”. LinkedIn Jobs opens in your browser,
+  searched, Easy Apply jobs only; you pick a job and apply. It never signs in or fills anything in for you.</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  for (const id of ['role', 'location']) {
+    lipa.settings.on((s) => { if (document.activeElement !== $(id)) $(id).value = s[id] || ''; });
+    $(id).onchange = () => lipa.settings.set(id, $(id).value.trim());
+    $(id).onkeydown = (e) => { if (e.key === 'Enter') $(id).blur(); };
+  }
+  for (const id of ['posted', 'workplace']) {
+    lipa.settings.on((s) => { if (document.activeElement !== $(id)) $(id).value = s[id]; });
+    $(id).onchange = () => { lipa.settings.set(id, $(id).value); $(id).blur(); };
+  }
+</script>
+</body>
+</html>

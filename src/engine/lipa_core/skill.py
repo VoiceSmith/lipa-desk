@@ -6,7 +6,8 @@ SKILL.md (agents/user/youtube/SKILL.md is the example):
                 network (sites), cues (word starts that make it worth asking a model), model (tools a model may name),
                 starts (on, the default, or off: a user agent switched off until you switch it on)
   ## Prompt     what a model is told first
-  ## Tools      - `play(target, style?: lyrics|video)`: what it does      (target and style, optional with ?, choices with |)
+  ## Tools      - `play(target, style?: lyrics|video)`: what it does      (target and style, optional with ?, choices with |,
+                                                                          ": text" for a long one, a dictated post)
   ## Examples   - "Play hello with lyrics" → play(hello, lyrics)          (→ none: not for this agent; (model): only a model gets it)
 """
 import inspect
@@ -19,7 +20,8 @@ from typing import Callable
 from .action import Action
 
 PARAMS = ("target", "style")  # An Action's arguments, in order
-MAX = 80  # Longest argument a model may give: a song, a search, not a paragraph
+MAX = 80  # Longest argument: a song, a search, not a paragraph
+LONG = 400  # Longest argument declared ": text" (a post someone dictates)
 KINDS = ("system", "user")
 TOOL = re.compile(r"^-\s+`(\w+)\((.*?)\)`:\s*(.+)$")
 PARAM = re.compile(r"^(\w+)(\?)?(?::\s*([\w|-]+))?$")
@@ -31,6 +33,7 @@ class Param:
     name: str
     optional: bool = False
     choices: "tuple[str, ...]" = ()
+    long: bool = False  # Declared "target: text": a sentence or a few, up to LONG
 
 
 @dataclass
@@ -80,7 +83,7 @@ class Skills:
             return False
         for p in tool.params:
             value = given.get(p.name, "")
-            if (not value and not p.optional) or (value and p.choices and value not in p.choices) or len(value) > MAX:
+            if (not value and not p.optional) or (value and p.choices and value not in p.choices) or len(value) > (LONG if p.long else MAX):
                 return False
         return True
 
@@ -176,7 +179,8 @@ def tool_of(line: str) -> Tool:
         p = PARAM.match(text)
         if not p or i >= len(PARAMS) or p.group(1) != PARAMS[i]:
             raise ValueError(f"{m.group(1)}: arguments are target, then style ({line})")
-        params.append(Param(p.group(1), bool(p.group(2)), tuple(p.group(3).split("|")) if p.group(3) else ()))
+        kind = p.group(3) or ""
+        params.append(Param(p.group(1), bool(p.group(2)), () if kind in ("", "text") else tuple(kind.split("|")), kind == "text"))
     return Tool(m.group(1), params, m.group(3).strip())
 
 

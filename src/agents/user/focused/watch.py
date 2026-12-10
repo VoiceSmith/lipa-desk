@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 TOXIC = ("youtube.com", "instagram.com", "facebook.com", "linkedin.com",              # Add a site here to watch it too
          "poki.com", "crazygames.com", "miniclip.com", "roblox.com", "y8.com", "friv.com")  # Games
 REELS = ("youtube.com/shorts", "instagram.com/reel", "facebook.com/reel")
+ALLOWED = ("linkedin.com/jobs",)  # Pages of a toxic site that are work, not scrolling: never counted
 BREAK = 5 * 60   # Seconds toxic sites rest after a stop
 RESET = 2 * 60   # Seconds away from them that start the counts again
 STEP = 10        # At most this many seconds counted between two looks (the computer slept)
@@ -31,7 +32,7 @@ def kind_of(url: str) -> "str | None":
     host = (parts.hostname or "") if parts else ""
     for prefix in ("www.", "m.", "web."):
         host = host.removeprefix(prefix)
-    if host not in TOXIC:
+    if host not in TOXIC or f"{host}{parts.path}".lower().startswith(ALLOWED):
         return None
     return "reel" if f"{host}{parts.path}".lower().startswith(REELS) else "toxic"
 
