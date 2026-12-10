@@ -76,7 +76,7 @@ PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modif
 HOME = "_"  # /ws/_ : the call from the app's home screen
 NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
 OPENS = {"lipa": "https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent",
-         "source": "https://github.com/VoiceSmith/lipa-desk"}  # What the app's links open in the browser
+         "source": "https://github.com/lipalive/lipa-desk"}  # What the app's links open in the browser
 
 
 def greeting_of(page_html: str) -> str:

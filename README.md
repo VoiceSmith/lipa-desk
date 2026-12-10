@@ -48,13 +48,13 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-Latest installers: **0.2.3** · latest source: **0.2.12** ([all releases](https://github.com/VoiceSmith/lipa-desk/releases)).
+Latest installers: **0.2.3** · latest source: **0.2.13** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
-| Mac with Apple Silicon (M1 or newer) | [lipa.live.desktop_0.2.3_aarch64.dmg](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg), or one line in Terminal ([below](#mac)) |
-| Windows 10 or 11 | [lipa.live.desktop_0.2.3_x64-setup.exe](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) (or the [.msi](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64_en-US.msi)) |
-| Linux | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
+| Mac with Apple Silicon (M1 or newer) | [lipa.live.desktop_0.2.3_aarch64.dmg](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg), or one line in Terminal ([below](#mac)) |
+| Windows 10 or 11 | [lipa.live.desktop_0.2.3_x64-setup.exe](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) (or the [.msi](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64_en-US.msi)) |
+| Linux | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
 
 ## Install
 
@@ -65,13 +65,13 @@ Two ways, the same app.
 **Option A: one line in Terminal** (simplest; run it again any time to update):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/VoiceSmith/lipa-desk/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/lipalive/lipa-desk/main/install.sh | sh
 ```
 
 It downloads the latest `.dmg`, puts the app in Applications and opens it.
 
 **Option B: the .dmg**
-1. Download the [.dmg](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg),
+1. Download the [.dmg](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg),
    open it, and drag the app into **Applications**.
 2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
    Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
@@ -81,7 +81,7 @@ Either way, allow the microphone when the app asks.
 
 ### Windows
 
-1. Download and run the [setup .exe](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe).
+1. Download and run the [setup .exe](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe).
 2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
 
 ### Linux

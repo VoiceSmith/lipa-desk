@@ -1,9 +1,9 @@
 #!/bin/sh
 # Installs (or updates) lipa desk on a Mac with Apple Silicon, from the latest release on GitHub:
-#   curl -fsSL https://raw.githubusercontent.com/VoiceSmith/lipa-desk/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/lipalive/lipa-desk/main/install.sh | sh
 # It downloads the .dmg, copies the app into Applications and opens it. Run it again to update.
 set -e
-REPO="VoiceSmith/lipa-desk"
+REPO="lipalive/lipa-desk"
 NAMES="lipa desk|lipa.live desk|lipa.live desktop"  # The app's name, then its earlier names: an update replaces any of them
 
 say() { printf '%s\n' "$*"; }

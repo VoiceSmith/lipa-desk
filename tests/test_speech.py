@@ -177,7 +177,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         finally:
             server.webbrowser.open = old
         self.assertEqual(opened, [server.OPENS["source"], server.OPENS["lipa"], server.OPENS["lipa"]])
-        self.assertEqual(server.OPENS["source"], "https://github.com/VoiceSmith/lipa-desk")
+        self.assertEqual(server.OPENS["source"], "https://github.com/lipalive/lipa-desk")
 
     async def test_other_websites_cannot_open_a_call(self):
         r = await self.client.get("/ws/cafe", headers={"Origin": "https://evil.example", "Upgrade": "websocket", "Connection": "Upgrade",
