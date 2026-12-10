@@ -1,5 +1,5 @@
 # Builds the desktop app for Mac (Apple Silicon), Windows and Linux.
-# A merge to main releases it: when main's version (src/app/src-tauri/tauri.conf.json) has no release yet, this tags it
+# A merge to main releases it: when main's version (src/app/src-tauri/Cargo.toml) has no release yet, this tags it
 # v<version> and publishes a release with the installers, plus copies with fixed names so the README's download buttons
 # (releases/latest/download/lipa-desk-mac.dmg ...) always give the newest. All or nothing: if one system fails, no release.
 # Run by hand (Actions > build > Run workflow) it only builds, to try it; the installers are kept as the run's artifacts.
@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(python3 -c "import json; print(json.load(open('src/app/src-tauri/tauri.conf.json'))['version'])")
+          V=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/app/src-tauri/Cargo.toml | head -1)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = push ] && ! gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release=true" >> "$GITHUB_OUTPUT"; echo "Releasing v$V"
