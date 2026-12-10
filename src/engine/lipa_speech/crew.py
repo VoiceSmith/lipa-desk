@@ -15,7 +15,7 @@ from pathlib import Path
 
 from lipa_core import Action, Claim, protocol, skill
 from lipa_core.action import HOLD, MAYBE, NO, SURE
-from lipa_core.agent import PAGES
+from lipa_core.agent import PAGES, TEXT_MAX, default_of, fits, spec_of, wire_of
 
 CAN_WAIT = 1.0     # Seconds an agent has to answer "can you?" before it counts as no
 DO_WAIT = 30.0     # And to do it (a web page may be slow)
@@ -33,7 +33,7 @@ class Local:
 
     @property
     def schema(self) -> dict:
-        return {k: list(v) for k, v in self.agent.SETTINGS.items()}
+        return {k: wire_of(v) for k, v in self.agent.SETTINGS.items()}
 
     def page(self, name: str) -> "Path | None":
         return self.agent.page(name)
@@ -70,7 +70,7 @@ class Remote:
         self.folder, self.module, self.store, self.on, self.in_app, self.tell_app = folder, module, store, on, in_app, tell_app
         self.home = home  # lipa desk's own address, for its tab.html
         self.skills = skill.load(folder / "SKILL.md", rules=lambda text: None)  # What it teaches the brain; its code runs there
-        self.schema: dict = {}  # Its settings' choices, from its ready message
+        self.schema: dict = {}  # Its settings' choices (or text, its default), from its ready message
         self.cached: dict = {}  # Its last status
         self.state = "starting"  # starting | running | stopped (and starting again)
         self.proc: "asyncio.subprocess.Process | None" = None
@@ -83,7 +83,7 @@ class Remote:
         return path if name in PAGES and path.is_file() else None
 
     def settings(self) -> dict:
-        return {k: (v if v in choices else choices[0]) for k, choices in self.schema.items()
+        return {k: (v if fits(spec, v) else default_of(spec)) for k, spec in self.schema.items()
                 for v in [self.store.get(self.skills.name, k)]}
 
     def status(self) -> dict:
@@ -136,12 +136,12 @@ class Remote:
     def received(self, m: dict) -> None:
         kind = m["type"]
         if kind == "ready":
-            self.schema = {k: tuple(v) for k, v in (m.get("settings") or {}).items() if isinstance(v, list) and v}
+            self.schema = {k: spec for k, v in (m.get("settings") or {}).items() if (spec := spec_of(v)) is not None}
             self.state = "running"
             self.ready.set()
         elif kind == "status" and isinstance(m.get("status"), dict):
             self.cached = m["status"]
-        elif kind == "set" and m.get("value") in self.schema.get(m.get("key"), ()):  # It changed its own ("lyrics mode")
+        elif kind == "set" and m.get("key") in self.schema and fits(self.schema[m["key"]], m.get("value")):  # It changed its own
             self.store.set(self.skills.name, m["key"], m["value"])
         elif kind == "app" and isinstance(m.get("line"), str) and m["line"].startswith(APP_LINES) and "\n" not in m["line"]:
             self.tell_app(m["line"])
@@ -185,9 +185,11 @@ class Remote:
         return m.get("text") if isinstance(m.get("text"), str) else None
 
     async def set_setting(self, key: str, value: str) -> None:
-        if value not in self.schema.get(key, ()):
-            raise ValueError(f"{key} is one of: {', '.join(self.schema.get(key, ()))}" if key in self.schema
-                             else f"{self.skills.title} has no setting {key}")
+        if key not in self.schema:
+            raise ValueError(f"{self.skills.title} has no setting {key}")
+        if not fits(self.schema[key], value):
+            raise ValueError(f"{key} is one line of at most {TEXT_MAX} letters" if isinstance(self.schema[key], str)
+                             else f"{key} is one of: {', '.join(self.schema[key])}")
         self.store.set(self.skills.name, key, value)
         self.send({"type": "setting", "key": key, "value": value})
 

@@ -13,7 +13,7 @@ import aiohttp
 
 from . import protocol
 from .action import Claim, NO
-from .agent import Agent
+from .agent import Agent, fits, wire_of
 
 
 class Mirror:
@@ -99,7 +99,7 @@ async def serve(module: str, out) -> None:
     agent = cls.start(host)
     agent.enabled = lambda: host.on  # Switched on or off in Settings › Agents, as lipa desk tells it
     status = lambda: send({"type": "status", "status": agent.status()})
-    send({"type": "ready", "settings": {k: list(v) for k, v in cls.SETTINGS.items()}})
+    send({"type": "ready", "settings": {k: wire_of(v) for k, v in cls.SETTINGS.items()}})
     status()
 
     async def watching() -> None:
@@ -139,7 +139,7 @@ async def serve(module: str, out) -> None:
                 send(protocol.claim_message(m.get("id"), claim))
             elif kind == "do":
                 asyncio.create_task(doing(m))  # A slow one (a web page) doesn't hold up the next "can you?"
-            elif kind == "setting" and m.get("key") in cls.SETTINGS and m.get("value") in cls.SETTINGS[m.get("key")]:
+            elif kind == "setting" and m.get("key") in cls.SETTINGS and fits(cls.SETTINGS[m["key"]], m.get("value")):
                 store.values[m["key"]] = m["value"]  # Already kept by lipa desk: no need to send it back
                 status()
             elif kind == "event":

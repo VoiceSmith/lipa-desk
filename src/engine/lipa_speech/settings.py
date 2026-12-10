@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
+AGENT = re.compile(r"^[a-z0-9_-]{1,64}$")  # An agent's name: its folder, so a Python name (weather_news)
 BRAINS = ("rules", "qwen")  # Settings' Brain: simple rules, or the small Qwen model on this computer
 STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it
 OLD_STARTS = {"on": "tray", "off": "manual"}  # Saved by 0.2.5
@@ -47,7 +48,7 @@ class Settings:
             brain = "qwen"
         if commands is not None:
             off = [n for n in off if n != "youtube"] + (["youtube"] if commands == "off" else [])
-        if not isinstance(off, list) or not all(isinstance(n, str) and SLUG.match(n) for n in off):
+        if not isinstance(off, list) or not all(isinstance(n, str) and AGENT.match(n) for n in off):
             raise ValueError("Agents switched off are a list of agent names")
         if brain not in BRAINS:
             raise ValueError(f"Brain is one of: {', '.join(BRAINS)}")

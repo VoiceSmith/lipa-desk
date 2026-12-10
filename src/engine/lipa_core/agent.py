@@ -37,13 +37,39 @@ from .web import Web
 
 SORRY = "Sorry, I couldn't do that."
 PAGES = ("widget.html", "settings.html", "preview.json", "icon.svg", "tab.html")  # An agent's own files the app may show, in its ui/ folder
-FINAL = ("handle", "do", "claim")  # The same for every agent: how a sentence becomes a checked action
+FINAL = ("handle", "do", "claim")
+TEXT_MAX = 60  # Longest text a setting may hold (a city), one line
+
+
+def fits(spec: "tuple[str, ...] | str", value) -> bool:
+    """A setting's value as SETTINGS allows it: one of its choices, or (a str spec) a short line of text."""
+    if isinstance(spec, str):
+        return isinstance(value, str) and len(value) <= TEXT_MAX and "\n" not in value and "\r" not in value
+    return value in spec
+
+
+def default_of(spec: "tuple[str, ...] | str") -> str:
+    return spec if isinstance(spec, str) else spec[0]
+
+
+def spec_of(wire) -> "tuple[str, ...] | str | None":
+    """A setting's spec as an agent's ready message sends it: a list of choices, or a string (text, its default)."""
+    if isinstance(wire, str) and fits(wire, wire):
+        return wire
+    if isinstance(wire, list) and wire and all(isinstance(c, str) for c in wire):
+        return tuple(wire)
+    return None
+
+
+def wire_of(spec: "tuple[str, ...] | str") -> "list | str":
+    return spec if isinstance(spec, str) else list(spec)  # The same for every agent: how a sentence becomes a checked action
 
 
 class Agent:
     SKILL: ClassVar[Path]                              # Required: the agent's SKILL.md
     RULES: ClassVar["Callable[[str], Action | None]"]  # Optional: its Simple rules (a function); without them only a model understands it
-    SETTINGS: ClassVar["dict[str, tuple[str, ...]]"] = {}  # Optional: each setting's choices, the first the default
+    SETTINGS: ClassVar["dict[str, tuple[str, ...] | str]"] = {}  # Optional: each setting's choices, the first the default;
+                                                       # or a str: free text, that its default (Weather's city: "")
     WATCH: ClassVar[float] = 0                         # Optional: run watch() every this many seconds while on (0: never)
     skills: ClassVar[Skills]                           # Read from SKILL when the class is defined
 
@@ -58,9 +84,9 @@ class Agent:
         rules = getattr(rules, "__func__", rules)  # A function, or a staticmethod holding one
         cls.skills = skill.load(cls.SKILL, rules=rules or (lambda text: None))
         skill.check(cls.skills, cls)
-        for key, choices in cls.SETTINGS.items():
-            if not choices or not all(isinstance(c, str) for c in choices):
-                raise TypeError(f"{cls.__name__}.SETTINGS[{key!r}] must list its choices, the default first")
+        for key, spec in cls.SETTINGS.items():
+            if spec_of(wire_of(spec) if isinstance(spec, (tuple, str)) else None) is None:
+                raise TypeError(f"{cls.__name__}.SETTINGS[{key!r}] must list its choices, the default first, or be text (a str)")
 
     def __init__(self, http: "Callable | None" = None, brain: "Callable | None" = None,
                  enabled: "Callable[[], bool]" = lambda: True, network: "tuple[str, ...]" = (), settings: "Store | None" = None):
@@ -142,15 +168,17 @@ class Agent:
 
     def setting(self, key: str) -> str:
         """One of its settings, as chosen, or its default."""
-        choices = self.SETTINGS[key]
+        spec = self.SETTINGS[key]
         value = self.store.get(self.skills.name, key)
-        return value if value in choices else choices[0]
+        return value if fits(spec, value) else default_of(spec)
 
     def set_setting(self, key: str, value: str) -> None:
         if key not in self.SETTINGS:
             raise ValueError(f"{self.skills.title} has no setting {key}")
-        if value not in self.SETTINGS[key]:
-            raise ValueError(f"{key} is one of: {', '.join(self.SETTINGS[key])}")
+        spec = self.SETTINGS[key]
+        if not fits(spec, value):
+            raise ValueError(f"{key} is one line of at most {TEXT_MAX} letters" if isinstance(spec, str)
+                             else f"{key} is one of: {', '.join(spec)}")
         self.store.set(self.skills.name, key, value)
 
     def settings(self) -> dict:

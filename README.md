@@ -30,7 +30,8 @@ answer, spoken here.
 
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
 - **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause") and
-  [Focused](src/agents/user/focused/README.md) (stops reels after ten, and long stays on toxic sites; Mac first).
+  [Focused](src/agents/user/focused/README.md) (stops reels after ten, and long stays on toxic sites; Mac first) and
+  [Weather and news](src/agents/user/weather_news/README.md) ("Will it rain tomorrow?", "What's the news?").
   Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
@@ -49,7 +50,7 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-Latest installers: **0.2.3** · latest source: **0.2.15** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
+Latest installers: **0.2.3** · latest source: **0.2.16** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
@@ -109,7 +110,7 @@ src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
   agents/system/        system agents, always on (clock)
-  agents/user/          user agents, the skills you choose (focused, youtube): add yours here
+  agents/user/          user agents, the skills you choose (focused, weather_news, youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests
@@ -124,7 +125,7 @@ An agent is a folder in `src/agents/user/` (or `system/`) that subclasses the co
 class YouTube(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")   # required: what it can do
     RULES = understand                             # optional: its Simple rules (claims "sure" when they match)
-    SETTINGS = {"plays": ("video", "music", "lyrics")}  # optional: its settings' choices, the default first
+    SETTINGS = {"plays": ("video", "music", "lyrics")}  # optional: its settings' choices, the default first (or "": free text)
 
     async def play(self, target, style=""): ...    # one method per tool in SKILL.md, taking what the tool takes
 ```
