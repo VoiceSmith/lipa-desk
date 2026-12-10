@@ -68,6 +68,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: The engine, as one program
         run: python packaging/build_sidecar.py
+      - name: The engine finds the password store (pairing token)
+        if: runner.os != 'Linux'  # Linux runners have no Secret Service: the app uses its own file there
+        shell: bash
+        run: src/app/src-tauri/engine/lipa-engine --password-store
       - name: Icons
         working-directory: src/app
         run: npm install && npx tauri icon icon.png

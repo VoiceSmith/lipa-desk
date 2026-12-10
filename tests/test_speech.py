@@ -76,16 +76,35 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             return web.Response(text=PAGE, content_type="text/html")
 
         async def chat(request):
-            self.chat_origin = request.headers.get("Origin")
+            self.chat_origin, self.chat_auth = request.headers.get("Origin"), request.headers.get("Authorization")
             return web.Response(text="streamed answer")
 
+        self.left = []
+
+        async def pair(request):  # The lipa site's side of pairing: code GOOD-CODE is for mycafe
+            slug = {"GOOD-CODE": "mycafe", "CAFE-CODE": "cafe"}.get((await request.json()).get("code"))
+            if not slug:
+                return web.json_response({"error": "That code is wrong or has run out."}, status=400)
+            return web.json_response({"token": "ldt_secret", "slug": slug, "name": "My cafe"})
+
+        async def unpair(request):
+            self.left.append((await request.json()).get("token"))
+            return web.json_response({"ok": True})
+
         site = web.Application()
-        site.add_routes([web.get("/cafe", page), web.post("/api/chat/cafe", chat)])
+        site.add_routes([web.get("/cafe", page), web.post("/api/chat/cafe", chat), web.post("/api/desk/connect", pair),
+                         web.post("/api/desk/disconnect", unpair)])
         self.site = TestServer(site)
         await self.site.start_server()
         self.brain = FakeBrain()
         base = str(self.site.make_url("")).rstrip("/")
-        self.client = TestClient(TestServer(make_app(FakeEar(), FakeMouth(), Settings(site=base, slug="cafe"), brain_for=lambda slug: self.brain)))
+        self.asked, self.allow = [], True
+
+        async def confirm(name, page):  # The app's Allow / Deny window
+            self.asked.append((name, page))
+            return self.allow
+        self.client = TestClient(TestServer(make_app(FakeEar(), FakeMouth(), Settings(site=base, slug="cafe"),
+                                                     brain_for=lambda slug: self.brain, confirm=confirm)))
         await self.client.start_server()
         self.base = base
 
@@ -113,7 +132,30 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await r.text(), PAGE)
         r = await self.client.post("/api/chat/cafe", json={"messages": [{"role": "user", "text": "hi"}]})
         self.assertEqual(await r.text(), "streamed answer")
-        self.assertEqual(self.chat_origin, self.base)  # lipa.live sees a post from its own page
+        self.assertEqual((self.chat_origin, self.chat_auth), (None, None))  # Not paired: no token, and no Origin pretended
+
+    async def test_a_paired_app_sends_its_token_with_the_chat(self):
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "cafe", "code": "CAFE-CODE"}', headers={"Origin": self.base})
+        self.assertEqual(r.status, 200)
+        r = await self.client.post("/api/chat/cafe", json={"messages": [{"role": "user", "text": "hi"}]})
+        self.assertEqual((await r.text(), self.chat_origin, self.chat_auth), ("streamed answer", None, "Bearer ldt_secret"))
+
+    async def test_pairing_asks_you_first_and_a_no_keeps_what_was_paired(self):
+        ok = await self.client.post("/lipa-speech/connect", data='{"slug": "cafe", "name": "Mia", "code": "CAFE-CODE"}', headers={"Origin": self.base})
+        self.assertEqual((ok.status, self.asked[-1][0], self.asked[-1][1].endswith("/cafe")), (200, "Mia", True))
+        self.allow = False
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "code": "GOOD-CODE"}', headers={"Origin": self.base})
+        self.assertEqual(((await r.json())["error"], r.status), ("Not paired: it was declined in lipa desk.", 403))
+        self.assertEqual(self.left, [])  # The pairing it had is kept
+        r = await self.client.post("/api/chat/cafe", json={"messages": [{"role": "user", "text": "hi"}]})
+        self.assertEqual(self.chat_auth, "Bearer ldt_secret")
+
+    async def test_only_asked_for_by_this_computers_own_address(self):
+        for host in ("evil.example", "evil.example:8046", "127.0.0.1.evil.example"):  # A web name made to point here
+            r = await self.client.post("/lipa-speech/connect", data='{"slug": ""}', headers={"Origin": self.base, "Host": host})
+            self.assertEqual(r.status, 403, host)
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": ""}', headers={"Origin": self.base, "Host": "localhost:8046"})
+        self.assertEqual(r.status, 200)
 
     async def test_lipa_finds_it_and_other_websites_cannot_read_it(self):
         r = await self.client.get("/lipa-speech/status", headers={"Origin": self.base})
@@ -124,14 +166,21 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lipa_connects_it_to_a_page_and_other_websites_cannot(self):
         r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe"}', headers={"Origin": self.base})
+        self.assertEqual(r.status, 400)  # No code: no pairing
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "code": "BAD"}', headers={"Origin": self.base})
+        self.assertEqual(((await r.json())["error"], r.headers.get("Access-Control-Allow-Origin")), ("That code is wrong or has run out.", self.base))
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "other", "code": "GOOD-CODE"}', headers={"Origin": self.base})
+        self.assertEqual((await r.json())["error"], "That code is for another page.")
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "code": "GOOD-CODE"}', headers={"Origin": self.base})
         self.assertEqual((r.status, (await r.json())["connected"], r.headers.get("Access-Control-Allow-Origin")), (200, "mycafe", self.base))
+        self.assertNotIn("ldt_secret", await (await self.client.get("/lipa-speech/settings")).text())  # Never shown
         r = await self.client.get("/lipa-speech/status", headers={"Origin": self.base})
         self.assertEqual((await r.json())["connected"], "mycafe")
         r = await self.client.post("/lipa-speech/connect", data='{"slug": "other"}', headers={"Origin": "https://evil.example"})
         self.assertEqual(r.status, 403)
         r = await self.client.get("/lipa-speech/status", headers={"Origin": "https://evil.example"})
         self.assertNotIn("connected", await r.json())
-        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "name": "Lipa"}', headers={"Origin": self.base})
+        r = await self.client.post("/lipa-speech/connect", data='{"slug": "mycafe", "name": "Lipa", "code": "GOOD-CODE"}', headers={"Origin": self.base})
         self.assertEqual((await (await self.client.get("/lipa-speech/settings")).json())["agent"], "Lipa")
         r = await self.client.post("/lipa-speech/talk", headers={"Origin": "https://evil.example"})
         self.assertEqual(r.status, 403)
@@ -139,6 +188,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((r.status, (await (await self.client.get("/lipa-speech/settings")).json())["talks"]), (200, 1))
         r = await self.client.post("/lipa-speech/connect", data='{"slug": ""}', headers={"Origin": self.base})
         self.assertEqual((await r.json())["connected"], "")
+        self.assertEqual(self.left, ["ldt_secret", "ldt_secret"])  # Each new pairing and the disconnect told the site
         r = await self.client.post("/lipa-speech/talk", headers={"Origin": self.base})
         self.assertEqual(r.status, 409)  # Not connected
         r = await self.client.options("/lipa-speech/connect", headers={"Origin": self.base})

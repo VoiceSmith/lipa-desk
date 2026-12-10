@@ -1,6 +1,6 @@
 [package]
 name = "lipa-live-desktop"
-version = "0.2.27"
+version = "0.2.28"
 description = "Talk to your lipa agent in English, with Whisper and Kokoro on your computer"
 license = "GPL-3.0-only"
 edition = "2021"
@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"  # The "Pair lipa desk with ...?" Allow / Deny window
 tauri-plugin-autostart = "2"  # Opens at login: a LaunchAgent on Mac, the registry on Windows, ~/.config/autostart on Linux
 serde_json = "1"
 

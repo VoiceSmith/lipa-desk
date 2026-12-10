@@ -4,6 +4,8 @@
 // The engine takes port 8045, or the next free one up to 8048, and says which (LIPA_ENGINE_PORT=...): the window follows it.
 // YouTube plays in the app's own player window: the engine asks for it (LIPA_PLAYER {"open": url} / {"do": "pause"}), and is told
 // when that window closes ("player-closed" on its stdin).
+// Pairing with a lipa page asks you first: the engine asks (LIPA_PAIR {"id", "name", "page"}), this app shows its own Allow /
+// Deny window and answers on the engine's stdin (pair-allow 1 / pair-deny 1), which no other program can write to.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{Read, Write};
@@ -17,6 +19,7 @@ use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder,
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_shell::ShellExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 const PORTS: std::ops::RangeInclusive<u16> = 8045..=8048;
 
@@ -85,6 +88,32 @@ fn show(app: &AppHandle, home: bool) {
     let _ = w.show();
     let _ = w.unminimize();
     let _ = w.set_focus();
+}
+
+// "Pair lipa desk with ...?": the engine waits for your answer (a minute; no answer is no)
+fn ask_pair(app: &AppHandle, order: &str) {
+    let Ok(asked) = serde_json::from_str::<serde_json::Value>(order) else { return };
+    let Some(id) = asked["id"].as_u64() else { return };
+    let page = asked["page"].as_str().unwrap_or_default();
+    let name = asked["name"].as_str().unwrap_or_default();
+    let who = if name.is_empty() { page.to_string() } else { format!("{name} ({page})") };
+    show(app, false);
+    let mut dialog = app.dialog()
+        .message(format!("Pair lipa desk with {who}?\n\nWhat you say goes to this page's chat while it is connected. \
+            Allow it only if you just pressed Connect on your lipa dashboard."))
+        .title("Pair lipa desk?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Allow".into(), "Deny".into()));
+    if let Some(w) = app.get_webview_window("main") {
+        dialog = dialog.parent(&w);
+    }
+    let app = app.clone();
+    dialog.show(move |allowed| {
+        let line = format!("{} {id}\n", if allowed { "pair-allow" } else { "pair-deny" });
+        if let Some(child) = app.state::<Engine>().child.lock().unwrap().as_mut() {
+            let _ = child.write(line.as_bytes());
+        }
+    });
 }
 
 // Started by the computer at login (the autostart entry passes this): stay in the tray until the person opens it
@@ -290,6 +319,8 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
                     } else if let Some(start) = line.trim().strip_prefix("LIPA_AUTOSTART=") {
                         *app.state::<Engine>().start.lock().unwrap() = start.to_string();
                         start_at_login(&app, start != "manual");
+                    } else if let Some(order) = line.trim().strip_prefix("LIPA_PAIR ") {
+                        ask_pair(&app, order);
                     } else if line.trim() == "LIPA_TALK" {
                         talk_now(&app);
                     } else if let Some(problem) = line.trim().strip_prefix("LIPA_ENGINE_ERROR=") {
@@ -307,6 +338,7 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(Engine::default())
         .setup(|app| {

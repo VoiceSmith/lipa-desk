@@ -39,6 +39,7 @@ from .voice.ear import make_ear
 from .voice.mouth import make_mouth
 from .ports import Ear, Mouth
 from .settings import Settings
+from .pairing import Pairing
 import lipa_core
 from lipa_core import Action
 from . import crew
@@ -72,6 +73,7 @@ try:
 except metadata.PackageNotFoundError:  # Run from the source folder
     VERSION = "dev"
 HTTP = web.AppKey("http", aiohttp.ClientSession)
+PAIR_WAIT = 60  # Seconds you have to answer "Pair with ...?" in the app
 PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modified")
 HOME = "_"  # /ws/_ : the call from the app's home screen
 NO_PAGE_HELLO = "Hi! What can I do for you?"
@@ -112,7 +114,12 @@ class Loading:
 
 def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | None" = None, brain_for=None,
              loading: "Loading | None" = None, brains: "dict | None" = None,
-             agents: "list | None" = None, in_app: bool = False, remake=None) -> web.Application:
+             agents: "list | None" = None, in_app: bool = False, remake=None, pairing: "Pairing | None" = None,
+             confirm=None) -> web.Application:
+    pairing = pairing or Pairing()  # This app's token for the connected page (pairing.py)
+    # Asks you before pairing: async (name, page) -> True to allow. In the desktop app, its own Allow / Deny window, answered
+    # over its private pipe, which no other program can write to. On its own (scripts, tests): allowed.
+    confirm = confirm or (lambda name, page: asyncio.sleep(0, True))
     brains = brains or {}  # The brains this computer can run (brain/make_brains), by their Settings name
     # Every agent in src/agents: in its own process (crew.Remote), or a lipa_core.Agent here (tests, run on its own)
     agents = [a if isinstance(a, (crew.Remote, crew.Local)) else
@@ -154,10 +161,18 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         host = request.headers.get("Host", "")
         return request.headers.get("Origin") in (f"http://{host}", f"https://{host}")
 
+    def on_this_computer(request: web.Request) -> bool:
+        """Asked for by this computer's own address (127.0.0.1 or localhost), not a web name made to point here."""
+        host = request.headers.get("Host", "").rsplit(":", 1)[0] if not request.headers.get("Host", "").startswith("[") \
+            else request.headers["Host"].split("]")[0] + "]"
+        return host in ("127.0.0.1", "localhost", "[::1]")
+
     def from_lipa(request: web.Request) -> bool:
-        """lipa's dashboard: the site set in Settings (any localhost origin while that site is a dev one)."""
+        """lipa's dashboard: the site set in Settings (any localhost origin while that site is a dev one), asking this
+        computer's own address."""
         origin, site = request.headers.get("Origin", ""), settings.site
-        return origin == site or origin.startswith(("http://localhost:", "http://127.0.0.1:")) and site.startswith("http://")
+        return on_this_computer(request) and (origin == site or origin.startswith(("http://localhost:", "http://127.0.0.1:"))
+                                               and site.startswith("http://"))
 
     ui_dir = os.environ.get("LIPA_UI_DIR")  # While developing the app: the page from source, so a change needs only a reload
 
@@ -288,12 +303,14 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             changes = await request.json()
             if changes.get("brain") in ("qwen", "gemma", "own") and "qwen" not in brains:
                 raise ValueError("Models can't run on this computer: llama.cpp is missing.")
-            had = (settings.own_model, settings.runner)
+            had, page = (settings.own_model, settings.runner), (settings.site, settings.slug)
             if isinstance(changes.get("off"), list) and system & set(changes["off"]):
                 raise ValueError("System agents are part of lipa desk and stay on.")
             settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
+        if (settings.site, settings.slug) != page:  # Disconnected (or another page): its token goes
+            await pairing.unpair(request.app[HTTP], page[0])
         if (settings.own_model, settings.runner) != had and remake:  # Another model, or MLX/GGUF: new brains, ready when used
             for key in [k for k in brains if k != "rules"]:
                 brains.pop(key)
@@ -346,19 +363,33 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         return {"Access-Control-Allow-Origin": request.headers["Origin"], "Vary": "Origin"} if from_lipa(request) else {}
 
     async def status(request: web.Request):
-        body = {"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step}
+        body = {"app": "lipa-speech", "version": VERSION, "ready": loading.ready, "step": loading.step, "pairs": True}
         if from_lipa(request):  # lipa's dashboard also sees which page this app talks to
             body["connected"], body["talks"] = settings.slug, talks[0]  # "talks": this app can do Talk now
         return web.json_response(body, headers=lipa_cors(request))
 
     async def connect(request: web.Request):
-        """lipa's dashboard: "Connect with lipa-desk" makes this app talk to that page ({"slug": ""} disconnects)."""
+        """lipa's dashboard: "Connect with lipa-desk" pairs this app with that page, with a one-time code it swaps for this
+        app's token ({"slug": ""} disconnects, and forgets the token)."""
         if not from_lipa(request):
             return web.json_response({"error": "Only lipa can connect this app."}, status=403)
         try:
             body = json.loads(await request.text() or "{}")  # Sent as text/plain: a simple request, no preflight
-            settings.update({"slug": str(body.get("slug", "")), "agent": str(body.get("name", ""))})
-        except (ValueError, TypeError, AttributeError) as e:
+            slug, code = str(body.get("slug", "")).strip().lower(), str(body.get("code", ""))
+            if slug:
+                if not code:
+                    raise ValueError("Update your lipa page to connect: it needs to send a code.")
+                name = " ".join(str(body.get("name", "")).split())[:60]
+                page = f"{settings.site.split('://', 1)[-1]}/{slug}"
+                if not await confirm(name, page):
+                    return web.json_response({"error": "Not paired: it was declined in lipa desk."}, status=403,
+                                             headers=lipa_cors(request))
+                await pairing.unpair(request.app[HTTP], settings.site)  # Whatever it was paired with before
+                await pairing.pair(request.app[HTTP], settings.site, code, slug)
+            else:
+                await pairing.unpair(request.app[HTTP], settings.site)
+            settings.update({"slug": slug, "agent": str(body.get("name", ""))})
+        except (ValueError, TypeError, AttributeError, aiohttp.ClientError) as e:
             return web.json_response({"error": str(e) or "Send JSON"}, status=400, headers=lipa_cors(request))
         if settings_path:
             settings.save(settings_path)
@@ -410,7 +441,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if (site, slug) not in greetings:
             async with request.app[HTTP].get(f"{site}/{slug}") as r:
                 greetings[site, slug] = greeting_of(await r.text())
-        brain = brain_for(slug) if brain_for else LipaChat(site, slug, request.app[HTTP])
+        brain = brain_for(slug) if brain_for else LipaChat(site, slug, request.app[HTTP], pairing.headers())
         await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, routed).run()
         return ws
 
@@ -418,7 +449,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         site = settings.site
         headers = {k: v for k, v in request.headers.items() if k in ("Content-Type", "Cookie", "Accept", "If-None-Match")}
         if request.method not in ("GET", "HEAD"):
-            headers["Origin"] = site  # The lipa site takes posts from its own pages, which this is
+            headers.update(pairing.headers())  # The page's chat, as this paired app
         async with request.app[HTTP].request(request.method, f"{site}{request.rel_url}", headers=headers,
                                                data=await request.read() or None, allow_redirects=False) as r:
             out = web.StreamResponse(status=r.status, headers={k: v for k, v in r.headers.items() if k in PASS_HEADERS})
@@ -440,15 +471,19 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     return app
 
 
-def listen_to_app(tell) -> None:
-    """Started by the desktop app: it tells us when its player window closes, and we stop when it goes away (its pipe to us
-    closes), even if it was killed. Our agents' stdin closes with us, so they stop too."""
+def listen_to_app(tell, answer=lambda id_, allowed: None) -> None:
+    """Started by the desktop app: it tells us when its player window closes, and your answer to "Pair with ...?"
+    (pair-allow 3 / pair-deny 3); we stop when it goes away (its pipe to us closes), even if it was killed. Our agents'
+    stdin closes with us, so they stop too."""
     import threading
 
     def watch():
         for line in sys.stdin:
-            if line.strip() == "player-closed":
+            words = line.split()
+            if words == ["player-closed"]:
                 tell("player-closed")
+            elif len(words) == 2 and words[0] in ("pair-allow", "pair-deny") and words[1].isdigit():
+                answer(int(words[1]), words[0] == "pair-allow")
         os._exit(0)
 
     threading.Thread(target=watch, daemon=True).start()
@@ -473,6 +508,11 @@ def main() -> None:
     if "--agent" in sys.argv:  # The packaged engine, started again to run one agent (crew.Remote)
         from lipa_core.runner import main as run_agent
         return run_agent(sys.argv[sys.argv.index("--agent") + 1])
+    if "--password-store" in sys.argv:  # The build checks the packed engine finds this computer's password store
+        from .pairing import password_store
+        store = password_store()
+        print(f"password store: {store.get_keyring() if store else 'none'}", flush=True)
+        raise SystemExit(0 if store else 1)
 
     in_app = bool(os.environ.get("LIPA_EXIT_WITH_STDIN"))  # Started by the desktop app
     cache = Path(os.environ.get("SPEECH_CACHE", Path.home() / ".lipa-speech"))
@@ -501,12 +541,34 @@ def main() -> None:
         if loop:
             loop.call_soon_threadsafe(lambda: [a.event(name) for a in agents])
 
+    asking: dict = {}  # "Pair with ...?" questions waiting for your answer in the app, by id
+    ids = iter(range(1, 1 << 30))
+
+    def answer(id_: int, allowed: bool):  # From the thread reading the app's pipe
+        loop = holder.get("loop")
+        future = asking.get(id_)
+        if loop and future:
+            loop.call_soon_threadsafe(lambda: future.done() or future.set_result(allowed))
+
+    async def confirm(name: str, page: str) -> bool:
+        """The app's own Allow / Deny window; no answer within PAIR_WAIT seconds is no."""
+        id_ = next(ids)
+        asking[id_] = asyncio.get_running_loop().create_future()
+        print("LIPA_PAIR " + json.dumps({"id": id_, "name": name, "page": page}), flush=True)
+        try:
+            return await asyncio.wait_for(asking[id_], PAIR_WAIT)
+        except asyncio.TimeoutError:
+            return False
+        finally:
+            asking.pop(id_, None)
+
     if in_app:
-        listen_to_app(tell)
+        listen_to_app(tell, answer)
     skills = [a.skills for a in agents]
     brains = make_brains(cache / "models", skills, settings.own_model, settings.runner)  # Settings' Brain, as this computer runs it
     remake = lambda own, runner: {k: v for k, v in make_brains(cache / "models", skills, own, runner).items() if k != "rules"}
-    app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app, remake=remake)
+    app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app, remake=remake,
+                   pairing=Pairing(cache / "lipa-token"), confirm=confirm if in_app else None)
     holder["app"] = app
 
     async def load_later(app):
