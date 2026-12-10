@@ -49,7 +49,7 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-Latest installers: **0.2.3** · latest source: **0.2.14** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
+Latest installers: **0.2.3** · latest source: **0.2.15** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
