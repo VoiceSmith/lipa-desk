@@ -21,6 +21,7 @@ CAN_WAIT = 1.0     # Seconds an agent has to answer "can you?" before it counts 
 DO_WAIT = 30.0     # And to do it (a web page may be slow)
 RESTARTS = (1, 2, 5, 10, 30, 60)  # Seconds before starting a crashed agent again, longer each time it crashes
 APP_LINES = ("LIPA_PLAYER ",)  # What an agent may tell the desktop app
+SYSTEM = ("clock",)  # The system agents lipa desk ships: always on, first in a tie. No other agent can be one
 
 
 class Local:
@@ -192,11 +193,25 @@ class Remote:
 
 
 def found(folder: Path) -> "list[tuple[Path, str]]":
-    """Every agent in the agents folder: (its folder, its module), system agents first."""
-    package = folder.name
-    rows = [(p.parent, f"{package}.{p.parent.name}") for p in sorted(folder.glob("*/SKILL.md"))]
-    kinds = {f: skill.load(f / "SKILL.md", rules=lambda t: None).kind for f, _ in rows}
-    return sorted(rows, key=lambda r: kinds[r[0]] != "system")
+    """Every agent in the agents folder, system/ then user/: (its folder, its module). A system agent must be one lipa desk
+    ships (SYSTEM) and say kind: system; a user agent must say kind: user. Any other is left out, with a note in the log,
+    so no agent can make itself always on, and one broken agent doesn't stop the rest."""
+    rows = []
+    for kind in ("system", "user"):
+        for p in sorted(folder.glob(f"{kind}/*/SKILL.md")):
+            name = p.parent.name
+            try:
+                said = skill.load(p, rules=lambda t: None)
+            except (ValueError, KeyError, OSError) as e:
+                print(f"lipa-speech: left out the agent in {p.parent}: its SKILL.md has a mistake ({e})", flush=True)
+                continue
+            if said.kind != kind or said.name != name or (kind == "system") != (name in SYSTEM):
+                print(f"lipa-speech: left out the agent in {p.parent}: "
+                      + (f"{name} isn't one of lipa desk's system agents" if kind == "system" and name not in SYSTEM else
+                         f"its SKILL.md says name {said.name}, kind {said.kind}; it must be name {name}, kind {kind}"), flush=True)
+                continue
+            rows.append((p.parent, f"{folder.name}.{kind}.{name}"))
+    return rows
 
 
 def first(agents: list) -> int:

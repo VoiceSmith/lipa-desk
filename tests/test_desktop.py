@@ -8,9 +8,9 @@ from pathlib import Path
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from agents.youtube import SKILLS, YouTube as Desktop
-from agents.youtube.tools import NEEDS_APP
-from agents.youtube.rules import understand
+from agents.user.youtube import SKILLS, YouTube as Desktop
+from agents.user.youtube.tools import NEEDS_APP
+from agents.user.youtube.rules import understand
 from lipa_core import Action, Memory
 from lipa_speech.server import make_app
 from lipa_speech.settings import Settings
@@ -81,7 +81,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         server = TestServer(site)
         await server.start_server()
         import aiohttp
-        import agents.youtube.tools as d
+        import agents.user.youtube.tools as d
         old, d.RESULTS = d.RESULTS, str(server.make_url("/results")) + "?search_query={}"
         opened = []
         async with aiohttp.ClientSession() as http:
@@ -102,7 +102,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
 
 class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
     def desk(self):
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(http=None, player=self.player, settings=Memory({"youtube": {"play_in": "app"}}))
@@ -130,7 +130,7 @@ class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
 
 class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
     def desk(self):
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(http=None, player=self.player, settings=Memory({"youtube": {"play_in": "app"}}))
@@ -167,7 +167,7 @@ class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
 
 class PlayerModeTests(unittest.IsolatedAsyncioTestCase):
     def desk(self, mode="browser"):
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         self.store, self.lines, self.opened = Memory({"youtube": {"play_in": mode}}), [], []
         self.player = AppPlayer(emit=self.lines.append)
         return Desktop(http=None, player=self.player, open_url=self.opened.append, settings=self.store)
@@ -210,7 +210,7 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(understand("Play Hello by Adele"), Action("play", "hello by adele"))
 
     async def test_songs_play_as_their_lyrics_video_and_switching_changes_what_plays(self):
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         lines, searched = [], []
         store = Memory({"youtube": {"play_in": "app"}})
 
@@ -398,7 +398,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.settings.off, ["youtube"])
 
     async def test_the_clock_is_a_system_agent_that_stays_on(self):
-        from agents.clock import Clock
+        from agents.system.clock import Clock
         settings = Settings()
         app = make_app(FakeEar(), FakeMouth(), settings, agents=[Desktop(), Clock(settings=settings)])
         async with TestClient(TestServer(app)) as client:
@@ -412,7 +412,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(settings.agent_settings["clock"], {"hours": "24"})
 
     async def test_in_a_call_the_agents_hear_it_first_and_the_rest_goes_to_the_lipa_agent(self):
-        from agents.clock import Clock
+        from agents.system.clock import Clock
         from datetime import datetime
         from lipa_speech.talk.call import Call
         sent = []
@@ -597,7 +597,7 @@ class SkillTests(unittest.IsolatedAsyncioTestCase):
 
     def test_mistakes_in_skill_md_stop_at_load_not_at_someones_command(self):
         from lipa_core import skill
-        good = (Path(__file__).parent.parent / "src" / "agents" / "youtube" / "SKILL.md").read_text()
+        good = (Path(__file__).parent.parent / "src" / "agents" / "user" / "youtube" / "SKILL.md").read_text()
         bad = {
             "model: play, search": "model: play, search, delete",           # A model tool not listed
             '"Open YouTube" → open()': '"Open YouTube" → open(now)',                   # An example no tool allows
@@ -614,7 +614,7 @@ class SkillTests(unittest.IsolatedAsyncioTestCase):
         from lipa_core import skill
 
         from lipa_core import Agent
-        here = Path(__file__).parent.parent / "src" / "agents" / "youtube" / "SKILL.md"
+        here = Path(__file__).parent.parent / "src" / "agents" / "user" / "youtube" / "SKILL.md"
 
         class Missing:
             async def open(self): ...
@@ -696,7 +696,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 web.check(url)
 
     async def test_youtube_opens_nothing_outside_its_sites(self):
-        import agents.youtube.tools as d
+        import agents.user.youtube.tools as d
         opened = []
         old, d.HOME = d.HOME, "https://evil.example/"
         try:

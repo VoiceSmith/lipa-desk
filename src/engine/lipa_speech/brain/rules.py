@@ -1,5 +1,5 @@
 """The default brain: simple rules, instant and always ready. It knows no words of its own: each agent's Skills bring their
-patterns (agents/youtube/rules.py: "play lo-fi jazz", "pause", "lyrics mode"...), tried in order."""
+patterns (agents/user/youtube/rules.py: "play lo-fi jazz", "pause", "lyrics mode"...), tried in order."""
 from lipa_core import Action, Skills
 
 

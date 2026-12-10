@@ -26,15 +26,16 @@ you speak -> speech to text (here) -> an agent here knows it?  yes -> it does it
 
 ## Agents
 
-- **System agents** come with lipa desk and are always on: [Clock](src/agents/clock/README.md) ("What time is it?").
-- **User agents** add the skills you choose: [YouTube](src/agents/youtube/README.md) ("Play lo-fi jazz", "Pause"). Switch
+- **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
+- **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause"). Switch
   them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
 Each agent runs in its own process, reaches only the sites it lists, and can't take lipa desk down with it.
 
-**Add your own:** a folder in `src/agents/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
-(one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent).
+**Add your own:** a folder in `src/agents/user/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
+(one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent). System agents
+are lipa desk's own: an agent can't make itself one.
 
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
@@ -100,7 +101,8 @@ It lives in the menu bar (tray): closing the window keeps it there; Quit stops i
 src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
-  agents/               the agents, one folder each (clock, youtube): add yours here
+  agents/system/        system agents, always on (clock)
+  agents/user/          user agents, the skills you choose (youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests
@@ -109,7 +111,7 @@ packaging/              builds the engine into one program for the app
 
 ### An agent
 
-An agent is a folder in `src/agents/` that subclasses the core contract, `lipa_core.Agent`:
+An agent is a folder in `src/agents/user/` (or `system/`) that subclasses the core contract, `lipa_core.Agent`:
 
 ```python
 class YouTube(Agent):

@@ -1,5 +1,5 @@
-"""Runs one agent in its own process, started by lipa desk: python -c "from lipa_core.runner import main; main()" agents.clock
-(or the packaged engine with --agent agents.clock). It speaks protocol.py on stdin and stdout, and exits when lipa desk goes.
+"""Runs one agent in its own process, started by lipa desk: python -c "from lipa_core.runner import main; main()" agents.system.clock
+(or the packaged engine with --agent agents.system.clock). It speaks protocol.py on stdin and stdout, and exits when lipa desk goes.
 
 If the agent crashes, only this process ends: lipa desk carries on and starts it again.
 """

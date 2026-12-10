@@ -2,7 +2,7 @@ import asyncio
 import unittest
 from datetime import datetime
 
-from agents.clock import SKILLS, Clock
+from agents.system.clock import SKILLS, Clock
 from lipa_core import Memory
 
 NOW = datetime(2026, 12, 8, 15, 5)

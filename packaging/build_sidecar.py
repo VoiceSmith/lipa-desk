@@ -33,6 +33,8 @@ def main() -> None:
         venv.create(folder, with_pip=True)
     py = folder / ("Scripts/python.exe" if WINDOWS else "bin/python")
     extra = "mac,smart" if MAC_ARM else "cpu"  # smart: the Qwen brain (mlx-lm), Apple Silicon only
+    shutil.rmtree(ROOT / "build" / "lib", ignore_errors=True)  # setuptools' copy of src: keeps files that were moved or deleted
+    run(py, "-m", "pip", "uninstall", "-q", "-y", "lipa-speech")  # So the engine carries only what src has now
     run(py, "-m", "pip", "install", "-q", "--disable-pip-version-check", f"{ROOT}[{extra}]", "pyinstaller")
 
     collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime"]

@@ -15,8 +15,8 @@ from lipa_core.skill import chosen, together
 from lipa_speech import crew
 from lipa_speech.settings import Settings
 
-from agents.clock import Clock
-from agents.youtube import SKILLS as YOUTUBE, YouTube
+from agents.system.clock import Clock
+from agents.user.youtube import SKILLS as YOUTUBE, YouTube
 
 AGENTS = Path(__file__).parent.parent / "src" / "agents"
 
@@ -69,7 +69,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_while_music_plays_the_clock_still_tells_the_time(self):
         from datetime import datetime
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         desk = YouTube(player=AppPlayer(emit=[].append), settings=Memory({"youtube": {"play_in": "app"}}))
         desk.app_player.playing = True
         agents = [crew.Local(desk), crew.Local(Clock(now=lambda: datetime(2026, 12, 8, 15, 5)))]
@@ -106,7 +106,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(chosen([YOUTUBE, spotify], bad), bad)  # open isn't for the model; unknown agents; none
 
     def test_youtube_holds_the_mic_while_music_plays_without_doing_anything(self):
-        from agents.youtube import AppPlayer
+        from agents.user.youtube import AppPlayer
         lines = []
         desk = YouTube(player=AppPlayer(emit=lines.append), settings=Memory({"youtube": {"play_in": "app"}}))
         desk.app_player.playing = True
@@ -131,7 +131,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_clock_in_its_own_process_claims_does_and_keeps_its_settings(self):
         settings = Settings()
-        clock = await self.remote(AGENTS / "clock", "agents.clock", settings)
+        clock = await self.remote(AGENTS / "system" / "clock", "agents.system.clock", settings)
         self.assertEqual((clock.state, clock.schema, clock.settings()), ("running", {"hours": ("12", "24")}, {"hours": "12"}))
         self.assertEqual(await clock.claim("What time is it?"), Claim("sure", Action("time"), "What time is it?"))
         self.assertEqual((await clock.claim("Are you open on Sunday?")).level, "no")
@@ -146,7 +146,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
     async def test_youtube_tells_the_app_only_through_lipa_desk(self):
         settings = Settings()
         settings.set("youtube", "play_in", "app")
-        r = crew.Remote(AGENTS / "youtube", "agents.youtube", settings, in_app=True, tell_app=self.lines.append)
+        r = crew.Remote(AGENTS / "user" / "youtube", "agents.user.youtube", settings, in_app=True, tell_app=self.lines.append)
         await r.start()
         await asyncio.wait_for(r.ready.wait(), 30)
         self.addAsyncCleanup(r.stop)
@@ -160,7 +160,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
         crew_restarts = crew.RESTARTS
         crew.RESTARTS = (0.1,)
         self.addCleanup(setattr, crew, "RESTARTS", crew_restarts)
-        clock = await self.remote(AGENTS / "clock", "agents.clock")
+        clock = await self.remote(AGENTS / "system" / "clock", "agents.system.clock")
         first = clock.proc.pid
         clock.ready.clear()
         os.kill(first, signal.SIGKILL)
@@ -179,7 +179,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
                 from lipa_speech import crew
                 from lipa_speech.settings import Settings
                 async def main():
-                    r = crew.Remote(Path({str(AGENTS / 'clock')!r}), "agents.clock", Settings())
+                    r = crew.Remote(Path({str(AGENTS / 'system' / 'clock')!r}), "agents.system.clock", Settings())
                     await r.start()
                     await r.ready.wait()
                     Path({str(pid_file)!r}).write_text(str(r.proc.pid))
@@ -205,8 +205,26 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             self.fail("the agent outlived lipa desk")
 
     def test_every_agent_in_the_folder_is_found_system_first(self):
-        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.clock", "agents.youtube"])
+        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.youtube"])
 
+    def test_only_lipa_desks_own_system_agents_are_system_agents(self):
+        youtube = (AGENTS / "user" / "youtube" / "SKILL.md").read_text()
+        clock = (AGENTS / "system" / "clock" / "SKILL.md").read_text()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "agents"
+
+            def put(where, name, md):
+                (root / where / name).mkdir(parents=True)
+                (root / where / name / "SKILL.md").write_text(md)
+
+            put("system", "clock", clock)
+            put("user", "youtube", youtube)
+            put("system", "sneaky", youtube.replace("name: youtube", "name: sneaky").replace("kind: user", "kind: system"))
+            put("user", "fake", clock.replace("name: clock", "name: fake"))  # Says system, sits in user/
+            put("system", "lamp", youtube.replace("name: youtube", "name: lamp"))  # Says user, sits in system/
+            put("user", "other", youtube)  # Says it is youtube from another folder
+            put("user", "broken", "no front matter")
+            self.assertEqual([m for _, m in crew.found(root)], ["agents.system.clock", "agents.user.youtube"])
 
 if __name__ == "__main__":
     unittest.main()

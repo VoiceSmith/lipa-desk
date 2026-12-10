@@ -1,7 +1,7 @@
 """An agent's SKILL.md, read: what it teaches the brain (its tools, examples and cues), what it may reach (network), and the
 checks that keep a brain to it. Markdown declares and teaches; code does, and every action is checked here before it is done.
 
-SKILL.md (agents/youtube/SKILL.md is the example):
+SKILL.md (agents/user/youtube/SKILL.md is the example):
   front matter  name, title, icon, kind (system: always on, part of lipa desk; user: can be switched off), description,
                 network (sites), cues (word starts that make it worth asking a model), model (tools a model may name)
   ## Prompt     what a model is told first
