@@ -3,8 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from agents.user.weather_news import WeatherNews as Weather
-from agents.user.weather_news.tools import titles_of
+from agents.user.weather import Weather
 from lipa_core import Action, Memory
 
 AGENTS = Path(__file__).parent.parent / "src" / "agents" / "user"
@@ -41,7 +40,7 @@ class WeatherTests(unittest.TestCase):
         examples_hold(self, Weather)
 
     def test_now_and_tomorrow_for_your_city(self):
-        w = Weather(settings=Memory({"weather_news": {"city": "Pune"}}))
+        w = Weather(settings=Memory({"weather": {"city": "Pune"}}))
         asked = faked(w, WEATHER)
         self.assertEqual(asyncio.run(w.handle("What's the weather?")),
                          "In Pune it's 24 degrees and partly cloudy. Today: 18 to 29, 10% chance of rain.")
@@ -76,7 +75,7 @@ class WeatherTests(unittest.TestCase):
             w.set_setting("units", "kelvin")
 
     def test_a_site_that_fails(self):
-        w = Weather(settings=Memory({"weather_news": {"city": "Pune"}}))
+        w = Weather(settings=Memory({"weather": {"city": "Pune"}}))
 
         async def down(url, timeout=5):
             raise OSError("no internet")
@@ -84,40 +83,10 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(asyncio.run(w.handle("What's the weather?")), "Sorry, I couldn't get the weather right now.")
 
     def test_only_its_sites(self):
-        self.assertEqual(sorted(Weather.skills.network), ["api.open-meteo.com", "feeds.bbci.co.uk", "geocoding-api.open-meteo.com"])
+        self.assertEqual(sorted(Weather.skills.network), ["api.open-meteo.com", "geocoding-api.open-meteo.com"])
         with self.assertRaises(PermissionError):
             Weather(settings=Memory()).web.check("https://example.com/")
 
-
-FEED = """<?xml version="1.0"?><rss><channel><title>BBC</title>
-<item><title>First story</title></item><item><title>Second story.</title></item><item><title> Third story </title></item>
-<item><title>Fourth</title></item></channel></rss>"""
-
-
-class NewsTests(unittest.TestCase):
-    def test_the_examples_in_its_skill_md(self):
-        examples_hold(self, Weather)
-
-    def test_the_headlines_of_your_edition_and_a_topic(self):
-        n = Weather(settings=Memory({"weather_news": {"count": "3"}}))
-        asked = faked(n, {"https://feeds.bbci.co.uk/": FEED})
-        self.assertEqual(asyncio.run(n.handle("What's the news?")),
-                         "The top headlines from BBC News. First story. Second story. Third story.")
-        self.assertEqual(asked[-1], "https://feeds.bbci.co.uk/news/rss.xml")
-        asyncio.run(n.handle("Tech news"))
-        self.assertEqual(asked[-1], "https://feeds.bbci.co.uk/news/technology/rss.xml")
-        self.assertEqual(n.status()["last"], ["First story", "Second story.", "Third story"])
-
-    def test_a_broken_feed(self):
-        self.assertEqual(titles_of("<html>not a feed"), [])
-        n = Weather(settings=Memory())
-        faked(n, {"https://feeds.bbci.co.uk/": "nope"})
-        self.assertEqual(asyncio.run(n.handle("What's the news?")), "I couldn't find any headlines right now.")
-
-        async def down(url, timeout=5):
-            raise OSError("no internet")
-        n.web.text = down
-        self.assertEqual(asyncio.run(n.handle("Tech news")), "Sorry, I couldn't get the news right now.")
 
 
 if __name__ == "__main__":

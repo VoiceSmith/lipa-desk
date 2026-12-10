@@ -31,7 +31,7 @@ answer, spoken here.
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
 - **User agents** add the skills you choose: [YouTube](src/agents/user/youtube/README.md) ("Play lo-fi jazz", "Pause") and
   [Focused](src/agents/user/focused/README.md) (stops reels after ten, and long stays on toxic sites; Mac first) and
-  [Weather and news](src/agents/user/weather_news/README.md) ("Will it rain tomorrow?", "What's the news?").
+  [Weather](src/agents/user/weather/README.md) ("Will it rain tomorrow?", "Weather in London").
   Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
@@ -112,7 +112,7 @@ src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
   agents/system/        system agents, always on (clock)
-  agents/user/          user agents, the skills you choose (focused, weather_news, youtube): add yours here
+  agents/user/          user agents, the skills you choose (focused, weather, youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests
@@ -153,7 +153,7 @@ and starts it again; when lipa desk goes, its agents go with it.
 Every sentence heard is **broadcast** to every agent that is on. Each answers at once from its own rules, doing nothing yet:
 *sure* (its rules know it), *maybe* (only its cue words matched), *no*, or *hold* (YouTube while music plays: the mic is its
 own, so the song's words reach nobody, except a system agent sure of a plain question like "What time is it?"). One sure agent does it and the others are told. A tie goes to a system agent; two
-user agents sure, and you are asked which ("Weather news or YouTube?"): your pick is remembered for that sentence. Only maybes: Qwen is asked **once**, with every maybe agent's tools in one prompt (`youtube.play`, ...), and the
+user agents sure, and you are asked which ("Weather or YouTube?"): your pick is remembered for that sentence. Only maybes: Qwen is asked **once**, with every maybe agent's tools in one prompt (`youtube.play`, ...), and the
 one it names does it. Nobody: your lipa agent answers.
 
 Its screen is its own, in `ui/`, all optional, written in plain HTML and CSS:

@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
-AGENT = re.compile(r"^[a-z0-9_-]{1,64}$")  # An agent's name: its folder, so a Python name (weather_news)
+AGENT = re.compile(r"^[a-z0-9_-]{1,64}$")  # An agent's name: its folder, so a Python name (focused, youtube)
 BRAINS = ("rules", "qwen", "own")  # Settings' Brain: simple rules, the small Qwen model, or your own model, on this computer
 MODEL_ID = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}/[\w.-]{1,96}$")  # A Hugging Face model: org/name
 STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it

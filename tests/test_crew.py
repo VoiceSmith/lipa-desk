@@ -118,7 +118,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
 class ChoiceTests(unittest.IsolatedAsyncioTestCase):
     def agents(self):
-        weather = Fake("weather_news", Claim("sure", Action("now"), "watch the weather today"))
+        weather = Fake("weather", Claim("sure", Action("now"), "watch the weather today"))
         youtube = Fake("youtube", Claim("sure", Action("play", "weather today"), "watch the weather today"))
         return weather, youtube, [Fake("clock", Claim("no"), kind="system"), weather, youtube]
 
@@ -127,11 +127,11 @@ class ChoiceTests(unittest.IsolatedAsyncioTestCase):
         choices = crew.Choices(save=lambda: saved.append(1))
         weather, youtube, agents = self.agents()
         self.assertEqual(await crew.route("Watch the weather today.", agents, choices=choices),
-                         ("Should weather news or youtube do that?", "choosing"))
+                         ("Should weather or youtube do that?", "choosing"))
         self.assertEqual((weather.done, youtube.done), ([], []))
-        self.assertEqual(await crew.route("Weather.", agents, choices=choices), ("weather_news did now", "weather_news"))
-        self.assertEqual((choices.picks, saved, youtube.told), ({"watch the weather today": "weather_news"}, [1], ["weather_news"]))
-        self.assertEqual(await crew.route("watch the weather today", agents, choices=choices), ("weather_news did now", "weather_news"))
+        self.assertEqual(await crew.route("Weather.", agents, choices=choices), ("weather did now", "weather"))
+        self.assertEqual((choices.picks, saved, youtube.told), ({"watch the weather today": "weather"}, [1], ["weather"]))
+        self.assertEqual(await crew.route("watch the weather today", agents, choices=choices), ("weather did now", "weather"))
 
     async def test_first_or_second_and_anything_else_is_a_new_sentence(self):
         choices = crew.Choices()
@@ -247,7 +247,7 @@ class ProcessTests(unittest.IsolatedAsyncioTestCase):
             self.fail("the agent outlived lipa desk")
 
     def test_every_agent_in_the_folder_is_found_system_first(self):
-        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.focused", "agents.user.weather_news", "agents.user.youtube"])
+        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.system.clock", "agents.user.focused", "agents.user.weather", "agents.user.youtube"])
 
     def test_only_lipa_desks_own_system_agents_are_system_agents(self):
         youtube = (AGENTS / "user" / "youtube" / "SKILL.md").read_text()
