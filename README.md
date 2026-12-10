@@ -11,9 +11,29 @@ you speak -> speech to text (here) -> "play ..."?  yes -> YouTube
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
 
+## Why a desktop agent
+
+Most of what we ask a computer every day is small: play a song, tell the time, pause the music, open a page. That shouldn't
+need a subscription or a giant model in the cloud. lipa desk is a voice agent that lives on your computer:
+
+- **Small on purpose.** Simple rules and a tiny model (Qwen2.5 0.5B) run on your own machine: instant, private, free.
+- **Everyday first.** It does the frequent, simple things itself. Questions for your business still reach your lipa agent.
+- **Grows with agents.** Every skill is an agent, and anyone can write one.
+
+The idea: a desktop that does the small things when you ask, with agents anyone can write, so nobody pays for a simple
+agent again.
+
+## Agents
+
+- **Built in:** the time, the date and the day, answered on your computer at once ("What time is it?").
+- **YouTube** is the first agent: "Play lo-fi jazz", "Pause", "Next".
+
+**Add your own:** a folder in `src/agents/` with a `SKILL.md` (what it can do, in plain words and examples) and a
+`tools.py` (one method per tool). See [An agent](#an-agent).
+
 ## Download
 
-Latest version: **0.2.3** ([all versions](#versions)).
+Latest version: **0.2.3** ([all releases](https://github.com/VoiceSmith/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
@@ -87,24 +107,6 @@ like "What time do you open?" still go to your agent.
 Anything else goes to your agent, so questions like "Are you open on Sunday?" still reach it. In Settings, YouTube by voice
 can be off, on (fixed phrasings, instant), or on with a small on-device model (Apple Silicon) that understands more ways
 of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing said runs as a program.
-
-## Versions
-
-| Version | What's new | Downloads |
-|---|---|---|
-| 0.2.10 | The footer reads lipa desk and its version; lipa desk opens this repository | source only |
-| 0.2.9 | Agents framework: YouTube is the first agent (src/agents), built on the agent contract (lipa_core) and its SKILL.md; with Qwen, questions for your agent no longer open YouTube, and phrasings like "put some jazz on" now reach it | source only |
-| 0.2.8 | Settings: choose the brain (simple rules, or Qwen2.5 0.5B on Apple Silicon, downloaded when chosen); starts much faster and leaves no temporary files | source only |
-| 0.2.7 | Renamed lipa desk (lipa links to lipa.live); settings under the microphone; the lipa.live card opens from a button | source only |
-| 0.2.6 | Start setting: On system start (default) or Manually | source only |
-| 0.2.5 | Starts with the computer, quietly in the menu bar (Settings: Start) | source only |
-| 0.2.4 | Renamed lipa desk; connect it to your page from the lipa dashboard (Integrations), Talk now, and disconnect in the app | source only |
-| **0.2.3** (latest) | Windows installer builds again | [Mac](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg) · [Windows](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) · [AppImage](https://github.com/VoiceSmith/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
-| 0.2.2 | "Stop" pauses; "Close" closes the player; a close button on the player | source only |
-| 0.2.1 | One-line Terminal install for Mac | source only |
-| 0.2.0 | First installers; licence notices inside them | source only |
-
-Every version's source is under [Tags](https://github.com/VoiceSmith/lipa-desk/tags).
 
 ## How it's organised
 
@@ -181,7 +183,7 @@ npx tauri dev                          # or: npx tauri build  (installers in src
 While developing, the app reads its screen from `src/engine/lipa_speech/ui`, so a change there needs only a reload (⌘R).
 If an engine is already running on port 8045, the app uses it instead of starting its own.
 Tagging `v*` builds installers for all three systems on GitHub Actions (`.github/workflows/build.yml`) into a draft
-release; publish it, then update the version and links in [Download](#download) and [Versions](#versions).
+release; publish it, then update the version and links in [Download](#download).
 
 | Setting (environment) | Default | |
 |---|---|---|
