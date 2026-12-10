@@ -12,8 +12,12 @@ class Rules:
     async def prepare(self) -> bool:
         return True
 
-    async def understand(self, text: str) -> "Action | None":
-        for skill in self.skills:
+    async def choose(self, text: str, skills: "list[Skills]") -> None:
+        """Maybes need a model; simple rules only know what the agents' own rules know."""
+        return None
+
+    async def understand(self, text: str, skills: "list[Skills] | None" = None) -> "Action | None":
+        for skill in skills or self.skills:
             action = skill.rules(text)
             if action:
                 return action

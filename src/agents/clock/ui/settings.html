@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The clock agent's settings page, in Settings › Agents › Clock. Its settings are declared in ../tools.py (SETTINGS). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+</head>
+<body>
+<label for="hours">Say the time</label>
+<select id="hours">
+  <option value="12">12 hours: “3:05 PM”</option>
+  <option value="24">24 hours: “15:05”</option>
+</select>
+<div class="hint">Ask “What time is it?”, “What's the date?” or “What day is it?”. No internet needed.</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  const hours = document.getElementById('hours');
+  lipa.settings.on((s) => { if (document.activeElement !== hours) hours.value = s.hours; });
+  hours.onchange = () => { lipa.settings.set('hours', hours.value); hours.blur(); };
+</script>
+</body>
+</html>

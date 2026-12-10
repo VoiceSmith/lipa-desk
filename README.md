@@ -11,29 +11,33 @@ need a subscription or a giant model in the cloud. lipa desk is a voice agent th
 
 - **Small on purpose.** Simple rules and a tiny model (Qwen2.5 0.5B) run on your own machine: instant, private, free.
 - **Everyday first.** It does the frequent, simple things itself. Questions for your business still reach your lipa agent.
-- **Grows with agents.** Every skill is an agent, and anyone can write one.
+- **Grows with agents.** Every skill is an agent: add one, switch it off, or write your own.
 
 The idea: a desktop that does the small things when you ask, with agents anyone can write, so nobody pays for a simple
 agent again.
 
-How it works: the listening and the speaking happen on your computer, in English. lipa desk does what it knows ("play
-lo-fi jazz", "what time is it?"); the rest is answered by your lipa agent.
+How it works: the listening and the speaking happen on your computer, in English. An agent on your computer does what it
+knows ("play lo-fi jazz", "what time is it?"); the rest is answered by your lipa agent.
 
 ```
-you speak -> speech to text (here) -> "play ..."?  yes -> YouTube
-                                                    no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
+you speak -> speech to text (here) -> an agent here knows it?  yes -> it does it (YouTube, Clock, yours...)
+                                                               no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
 ```
-
-Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
-[TRADEMARKS.md](TRADEMARKS.md).
 
 ## Agents
 
-- **Built in:** the time, the date and the day, answered on your computer at once ("What time is it?").
-- **YouTube** is the first agent: "Play lo-fi jazz", "Pause", "Next". [What it understands](src/agents/youtube/README.md).
+- **System agents** come with lipa desk and are always on: [Clock](src/agents/clock/README.md) ("What time is it?").
+- **User agents** add the skills you choose: [YouTube](src/agents/youtube/README.md) ("Play lo-fi jazz", "Pause"). Switch
+  them on or off, change their settings and preview their card in Settings › Agents.
 
-**Add your own:** a folder in `src/agents/` with a `SKILL.md` (what it can do, in plain words and examples) and a
-`tools.py` (one method per tool). See [An agent](#an-agent).
+Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
+Each agent runs in its own process, reaches only the sites it lists, and can't take lipa desk down with it.
+
+**Add your own:** a folder in `src/agents/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
+(one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent).
+
+Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
+[TRADEMARKS.md](TRADEMARKS.md).
 
 ## Download
 
@@ -96,7 +100,7 @@ It lives in the menu bar (tray): closing the window keeps it there; Quit stops i
 src/
   engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
   engine/lipa_core/     the agent contract every agent builds on
-  agents/               the agents, one folder each (youtube): add yours here
+  agents/               the agents, one folder each (clock, youtube): add yours here
   app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
 models/                 where each model comes from (models.json); no model files are kept here
 tests/                  the tests
@@ -110,14 +114,15 @@ An agent is a folder in `src/agents/` that subclasses the core contract, `lipa_c
 ```python
 class YouTube(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")   # required: what it can do
-    RULES = understand                             # optional: its Simple rules
+    RULES = understand                             # optional: its Simple rules (claims "sure" when they match)
+    SETTINGS = {"plays": ("video", "music", "lyrics")}  # optional: its settings' choices, the default first
 
     async def play(self, target, style=""): ...    # one method per tool in SKILL.md, taking what the tool takes
 ```
 
-It inherits the rest: hearing a sentence, asking the chosen brain, checking the action against `SKILL.md`, doing it, a web
-client that reaches only its listed sites, and defaults it may override (`listen`, `failed`, `status`). It may add methods of
-its own. It may not change `handle` or `do`, so every action goes through the same checks. A broken contract (no
+It inherits the rest: claiming a sentence from its rules, checking the action against `SKILL.md`, doing it, a web client
+that reaches only its listed sites, and defaults it may override (`listen`, `failed`, `status`, `event`, `taken`, `start`). It may add methods of
+its own. It may not change `claim`, `handle` or `do`, so every action goes through the same checks. A broken contract (no
 `SKILL.md`, a tool without its method, other arguments) stops the engine as it starts, never at someone's command.
 
 `SKILL.md` is the one place its knowledge is written:
@@ -126,8 +131,30 @@ its own. It may not change `handle` or `do`, so every action goes through the sa
 - **Tools:** what it can do, with each argument's allowed values, e.g. `control(target: pause|resume|next)`
 - **Examples:** a sentence and the tool it means. Qwen is shown them, and the tests check the Simple rules against every one
 
+Each agent runs in **its own process**, started by lipa desk. They talk by JSON lines on the agent's stdin and stdout
+(`lipa_core/protocol.py`), so an agent could one day be written in any language. If an agent crashes, lipa desk carries on
+and starts it again; when lipa desk goes, its agents go with it.
+
+Every sentence heard is **broadcast** to every agent that is on. Each answers at once from its own rules, doing nothing yet:
+*sure* (its rules know it), *maybe* (only its cue words matched), *no*, or *hold* (YouTube while music plays: the mic is its
+own, so the song's words reach nobody, except a system agent sure of a plain question like "What time is it?"). One sure agent does it and the others are told. A tie goes to a system agent, then
+the first. Only maybes: Qwen is asked **once**, with every maybe agent's tools in one prompt (`youtube.play`, ...), and the
+one it names does it. Nobody: your lipa agent answers.
+
+Its screen is its own, in `ui/`, all optional, written in plain HTML and CSS:
+
+- **`widget.html`:** its card on the Talk screen (YouTube: now playing, with ⏮ ⏸ ⏭). Its `status()` says when it shows.
+- **`settings.html`:** its page in Settings › Agents. **`preview.json`:** sample states for Preview, to design it without the real thing.
+- **`icon.svg`:** its icon in Settings › Agents.
+
+lipa desk shows each page in a sandboxed frame that can't go online or read the app. The page talks to the app only through
+`lipa.js` (link it as `/lipa-speech/kit/lipa.js`; the app writes it into the page, which may load nothing else): `lipa.status(fn)`, `lipa.do(tool, target)` (checked like a voice command) and `lipa.settings`.
+`lipa.css` gives it the app's look, to keep or change.
+
 Questions for the business ("Do you play live music?") never go to Qwen, which takes them for commands: they reach your agent.
 `LIPA_EVAL_QWEN=<models folder>` runs the real Qwen brain on hard phrasings in the tests.
+
+The YouTube and Clock agents' icons are from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0. The settings and preview icons are from [Feather](https://feathericons.com), MIT.
 
 The models download on first start into `~/.lipa-speech/models/` (see [models/README.md](models/README.md)), so
 neither this repository nor the installers carry them.

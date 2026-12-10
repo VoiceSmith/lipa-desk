@@ -1,0 +1,6 @@
+{
+  "Playing": {"visible": true, "in_app": true, "playing": true, "title": "lo-fi jazz", "muted": false},
+  "Paused, muted": {"visible": true, "in_app": true, "playing": false, "title": "bohemian rhapsody", "muted": true},
+  "A long title": {"visible": true, "in_app": true, "playing": true, "title": "the most relaxing piano music for studying and sleeping, three hours", "muted": false},
+  "Nothing playing": {"visible": false, "in_app": true, "playing": false, "title": "", "muted": false}
+}

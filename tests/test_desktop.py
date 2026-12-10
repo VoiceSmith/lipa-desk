@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import tempfile
@@ -10,7 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from agents.youtube import SKILLS, YouTube as Desktop
 from agents.youtube.tools import NEEDS_APP
 from agents.youtube.rules import understand
-from lipa_core import Action
+from lipa_core import Action, Memory
 from lipa_speech.server import make_app
 from lipa_speech.settings import Settings
 from test_speech import PAGE, SPEECH, FakeBrain, FakeEar, FakeMouth
@@ -64,7 +65,7 @@ class UnderstandTests(unittest.TestCase):
 class DesktopTests(unittest.IsolatedAsyncioTestCase):
     async def test_does_it_and_says_so(self):
         opened = []
-        desk = Desktop(mode=lambda: "rules", http=None, open_url=opened.append)
+        desk = Desktop(http=None, open_url=opened.append)
         self.assertEqual(await desk.handle("Open YouTube."), "Opening YouTube.")
         self.assertEqual(await desk.handle("Search YouTube for pasta recipes"), "Here's pasta recipes on YouTube.")
         self.assertEqual(opened, ["https://www.youtube.com", "https://www.youtube.com/results?search_query=pasta+recipes"])
@@ -85,7 +86,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         opened = []
         async with aiohttp.ClientSession() as http:
             try:
-                desk = Desktop(mode=lambda: "rules", http=lambda: http, open_url=opened.append, network=("127.0.0.1",))
+                desk = Desktop(http=lambda: http, open_url=opened.append, network=("127.0.0.1",))
                 self.assertEqual(await desk.handle("Play never gonna give you up"), "Playing never gonna give you up.")
             finally:
                 d.RESULTS = old
@@ -94,7 +95,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_off_means_everything_goes_to_the_agent(self):
         opened = []
-        desk = Desktop(mode=lambda: "off", http=None, open_url=opened.append)
+        desk = Desktop(enabled=lambda: False, http=None, open_url=opened.append)
         self.assertIsNone(await desk.handle("Open YouTube"))
         self.assertEqual(opened, [])
 
@@ -104,7 +105,7 @@ class AppPlayerTests(unittest.IsolatedAsyncioTestCase):
         from agents.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
-        return Desktop(mode=lambda: "rules", http=None, player=self.player)
+        return Desktop(http=None, player=self.player, settings=Memory({"youtube": {"play_in": "app"}}))
 
     async def test_youtube_opens_in_the_app_and_can_be_controlled(self):
         desk = self.desk()
@@ -132,7 +133,7 @@ class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
         from agents.youtube import AppPlayer
         self.lines = []
         self.player = AppPlayer(emit=self.lines.append)
-        return Desktop(mode=lambda: "rules", http=None, player=self.player)
+        return Desktop(http=None, player=self.player, settings=Memory({"youtube": {"play_in": "app"}}))
 
     def test_how_close_is_said(self):
         for said in ["Stop", "Stop YouTube", "Stop the song", "Stop the music"]:
@@ -160,17 +161,16 @@ class StopAndCloseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await desk.handle("okay close the song please"), "Closed YouTube.")
 
     async def test_in_the_browser_it_says_where_to_close_it(self):
-        desk = Desktop(mode=lambda: "rules", http=None, open_url=[].append)
+        desk = Desktop(http=None, open_url=[].append)
         self.assertIn("close its tab", await desk.handle("Close YouTube"))
 
 
 class PlayerModeTests(unittest.IsolatedAsyncioTestCase):
     def desk(self, mode="browser"):
         from agents.youtube import AppPlayer
-        self.state, self.lines, self.opened = {"in_app": mode == "app"}, [], []
+        self.store, self.lines, self.opened = Memory({"youtube": {"play_in": mode}}), [], []
         self.player = AppPlayer(emit=self.lines.append)
-        return Desktop(mode=lambda: "rules", http=None, player=self.player, open_url=self.opened.append,
-                       in_app=lambda: self.state["in_app"], set_in_app=lambda on: self.state.update(in_app=on))
+        return Desktop(http=None, player=self.player, open_url=self.opened.append, settings=self.store)
 
     def test_how_player_and_browser_mode_are_said(self):
         for said in ["Player mode", "Use the player", "Switch to player mode", "Play in the app", "App mode", "In-app player"]:
@@ -185,16 +185,16 @@ class PlayerModeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("player mode", await desk.handle("Pause"))  # Can't control the browser: says how
         self.assertIsNone(await desk.handle("Hello there"))  # Nothing in the app: everything is heard
         self.assertTrue((await desk.handle("Player mode")).startswith("Player mode on."))
-        self.assertTrue(self.state["in_app"])
+        self.assertEqual(self.store.get("youtube", "play_in"), "app")  # Kept in its settings
         await desk.handle("Open YouTube")
         self.assertEqual(self.lines, ['LIPA_PLAYER {"open": "https://www.youtube.com"}'])
         self.assertEqual(await desk.handle("Browser mode"), "Songs open in your browser now.")
         self.assertEqual(self.lines[-1], 'LIPA_PLAYER {"do": "pause"}')  # The app's player stops
         self.assertEqual(await desk.handle("Resume"), "Playing.")  # It can still be controlled while it has something
-        self.assertFalse(self.state["in_app"])
+        self.assertEqual(self.store.get("youtube", "play_in"), "browser")
 
     async def test_outside_the_app_player_mode_needs_the_app(self):
-        desk = Desktop(mode=lambda: "rules", http=None, open_url=[].append)
+        desk = Desktop(http=None, open_url=[].append)
         self.assertEqual(await desk.handle("Player mode"), NEEDS_APP)
 
 
@@ -211,15 +211,14 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_songs_play_as_their_lyrics_video_and_switching_changes_what_plays(self):
         from agents.youtube import AppPlayer
-        lines, saved, searched = [], [], []
-        state = {"plays": "video"}
+        lines, searched = [], []
+        store = Memory({"youtube": {"play_in": "app"}})
 
         async def first_video(query, style="video"):
             searched.append((query, style))
             return "https://www.youtube.com/watch?v=x"
 
-        desk = Desktop(mode=lambda: "rules", http=None, player=AppPlayer(emit=lines.append),
-                       plays=lambda: state["plays"], set_plays=lambda style: (state.update(plays=style), saved.append(style)))
+        desk = Desktop(http=None, player=AppPlayer(emit=lines.append), settings=store)
         desk.first_video = first_video
         self.assertEqual(await desk.handle("Play Hello"), "Playing hello.")
         self.assertEqual(await desk.handle("Lyrics mode"), "Lyrics mode on. Switching this song.")
@@ -228,7 +227,7 @@ class LyricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await desk.handle("Music mode"), "Music mode on. Switching this song.")
         self.assertEqual(searched, [("hello", "video"), ("hello", "lyrics"), ("skyfall", "lyrics"), ("kids story", "video"),
                                     ("kids story", "music")])
-        self.assertEqual(saved, ["lyrics", "music"])  # Kept in Settings
+        self.assertEqual(store.get("youtube", "plays"), "music")  # Kept in its settings
 
     def test_anything_to_watch_not_only_songs(self):
         for said, want in [("Tell me a kids story", "kids story"), ("Tell my kids a bedtime story about dragons", "bedtime story about dragons"),
@@ -247,9 +246,29 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(s.brain, "qwen")
         with self.assertRaises(ValueError):
             s.update({"brain": "gpt"})
-        old = Settings(commands="smart")  # Saved before the Brain setting
-        old.update({})
-        self.assertEqual((old.commands, old.brain), ("rules", "qwen"))
+        old = Settings()
+        old.update({"commands": "smart"})  # Saved before the Brain setting
+        self.assertEqual((old.off, old.brain), ([], "qwen"))
+
+    def test_each_agent_has_a_switch_and_old_saves_keep_youtube_off(self):
+        s = Settings()
+        self.assertEqual(s.off, [])  # Every agent on
+        s.update({"off": ["youtube", "youtube"]})
+        self.assertEqual(s.off, ["youtube"])
+        for bad in ["youtube", [1], ["Bad Name!"]]:
+            with self.assertRaises(ValueError):
+                s.update({"off": bad})
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "settings.json"
+            path.write_text(json.dumps({"commands": "off", "voice": "male"}))  # Music by voice, off, saved by 0.2.10
+            old = Settings.load(path)
+            self.assertEqual((old.off, old.voice), (["youtube"], "male"))
+            old.save(path)
+            self.assertNotIn("commands", json.loads(path.read_text()))
+            path.write_text(json.dumps({"plays": "lyrics", "play_in": "app"}))  # YouTube's settings, saved before agents kept their own
+            old = Settings.load(path)
+            self.assertEqual(old.agent_settings, {"youtube": {"plays": "lyrics", "play_in": "app"}})
+            self.assertEqual(Desktop(settings=old).settings(), {"plays": "lyrics", "play_in": "app"})
 
     def test_it_starts_at_login_in_the_menu_bar_unless_changed(self):
         s = Settings()
@@ -308,8 +327,8 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         await self.site.start_server()
         self.brain, self.opened = FakeBrain(), []
         self.settings = Settings(site=str(self.site.make_url("")).rstrip("/"), slug="cafe")
-        desk = Desktop(mode=lambda: self.settings.commands, http=None, open_url=self.opened.append)
-        self.client = TestClient(TestServer(make_app(FakeEar(), FakeMouth(), self.settings, brain_for=lambda slug: self.brain, desktop=desk)))
+        desk = Desktop(enabled=lambda: "youtube" not in self.settings.off, http=None, open_url=self.opened.append)
+        self.client = TestClient(TestServer(make_app(FakeEar(), FakeMouth(), self.settings, brain_for=lambda slug: self.brain, agents=[desk])))
         await self.client.start_server()
         self.origin = f"http://{self.client.host}:{self.client.port}"
 
@@ -325,6 +344,97 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(((await r.json())["slug"], self.settings.slug), ("bistro", "bistro"))
         r = await self.client.post("/lipa-speech/settings", json={"slug": "no spaces"}, headers={"Origin": self.origin})
         self.assertEqual(r.status, 400)
+
+    async def test_an_agents_own_pages_are_sandboxed_and_offline(self):
+        r = await self.client.get("/lipa-speech/agents/youtube/widget.html")
+        self.assertEqual(r.status, 200)
+        policy = r.headers["Content-Security-Policy"]
+        for rule in ["connect-src 'none'", "sandbox allow-scripts", "default-src 'none'", "form-action 'none'"]:
+            self.assertIn(rule, policy)
+        page = await r.text()
+        self.assertIn("window.lipa", page)  # lipa.js written in: the page loads no file
+        self.assertNotIn("/lipa-speech/kit/", page)
+        self.assertIn("script-src 'unsafe-inline';", policy)  # No file, from here or anywhere
+        self.assertEqual((await self.client.get("/lipa-speech/agents/youtube/preview.json")).status, 200)
+        for path in ["youtube/tools.py", "youtube/SKILL.md", "youtube/..%2Ftools.py", "nobody/widget.html"]:
+            self.assertEqual((await self.client.get(f"/lipa-speech/agents/{path}")).status, 404, path)
+        self.assertEqual((await self.client.get("/lipa-speech/kit/lipa.js")).status, 200)
+        self.assertEqual((await self.client.get("/lipa-speech/kit/agent.py")).status, 404)
+        for path in ["/", "/cafe", "/lipa-speech/settings"]:  # The app's own pages refuse frames: an agent's page can't become one
+            self.assertEqual((await self.client.get(path)).headers.get("X-Frame-Options"), "DENY", path)
+        self.assertNotIn("X-Frame-Options", r.headers)
+
+    async def test_an_agents_widget_and_settings_page_go_through_its_checks(self):
+        do = lambda body, origin=None: self.client.post("/lipa-speech/agents/youtube/do", json=body, headers={"Origin": origin or self.origin})
+        self.assertEqual((await do({"tool": "open"}, "https://evil.example")).status, 403)
+        r = await do({"tool": "open"})
+        self.assertEqual(((await r.json())["said"], self.opened), ("Opening YouTube.", ["https://www.youtube.com"]))
+        for bad in [{"tool": "control", "target": "explode"}, {"tool": "show", "target": "https://evil.example"}, {"tool": "__init__"}]:
+            self.assertEqual((await do(bad)).status, 400, bad)
+        self.assertEqual(self.opened, ["https://www.youtube.com"])
+        put = lambda body: self.client.post("/lipa-speech/agents/youtube/settings", json=body, headers={"Origin": self.origin})
+        r = await put({"key": "plays", "value": "lyrics"})
+        self.assertEqual((await r.json())["agents"][0]["settings"]["plays"], "lyrics")
+        for bad in [{"key": "plays", "value": "loud"}, {"key": "secret", "value": "x"}]:
+            self.assertEqual((await put(bad)).status, 400, bad)
+        self.settings.off = ["youtube"]
+        self.assertEqual((await do({"tool": "open"})).status, 400)  # Switched off
+
+    async def test_settings_list_the_agents_and_their_switches(self):
+        agents = (await (await self.client.get("/lipa-speech/settings")).json())["agents"]
+        self.assertEqual(agents, [{"name": "youtube", "title": "Play songs and videos on YouTube", "icon": "▶️", "kind": "user",
+                                   "description": SKILLS.description, "on": True,
+                                   "icon_url": "/lipa-speech/agents/youtube/icon.svg", "widget": True, "settings_page": True,
+                                   "settings": {"plays": "video", "play_in": "browser"},
+                                   "status": {"visible": False, "in_app": False, "playing": False, "title": "", "muted": False},
+                                   "state": "running"}])
+        r = await self.client.get("/lipa-speech/agents/youtube/icon.svg")
+        self.assertEqual((r.status, r.content_type), (200, "image/svg+xml"))
+        self.assertIn('fill="#FF0000"', await r.text())
+        for other in ["/lipa-speech/agents/nobody/icon.svg", "/lipa-speech/agents/..%2F..%2Fsettings/icon.svg"]:
+            self.assertNotEqual((await self.client.get(other)).content_type, "image/svg+xml", other)
+        r = await self.client.post("/lipa-speech/settings", json={"off": ["youtube"]}, headers={"Origin": self.origin})
+        self.assertFalse((await r.json())["agents"][0]["on"])
+        self.assertEqual(self.settings.off, ["youtube"])
+
+    async def test_the_clock_is_a_system_agent_that_stays_on(self):
+        from agents.clock import Clock
+        settings = Settings()
+        app = make_app(FakeEar(), FakeMouth(), settings, agents=[Desktop(), Clock(settings=settings)])
+        async with TestClient(TestServer(app)) as client:
+            origin = f"http://{client.host}:{client.port}"
+            rows = (await (await client.get("/lipa-speech/settings")).json())["agents"]
+            self.assertEqual([(r["name"], r["kind"], r["on"]) for r in rows], [("clock", "system", True), ("youtube", "user", True)])
+            self.assertEqual((rows[0]["settings"], rows[0]["widget"], rows[0]["settings_page"]), ({"hours": "12"}, False, True))
+            r = await client.post("/lipa-speech/settings", json={"off": ["clock"]}, headers={"Origin": origin})
+            self.assertEqual(r.status, 400)
+            r = await client.post("/lipa-speech/agents/clock/settings", json={"key": "hours", "value": "24"}, headers={"Origin": origin})
+            self.assertEqual(settings.agent_settings["clock"], {"hours": "24"})
+
+    async def test_in_a_call_the_agents_hear_it_first_and_the_rest_goes_to_the_lipa_agent(self):
+        from agents.clock import Clock
+        from datetime import datetime
+        from lipa_speech.talk.call import Call
+        sent = []
+
+        class Socket:
+            closed = False
+
+            async def send_json(self, m):
+                sent.append(m)
+
+        from lipa_speech import crew
+        agents = [crew.Local(Desktop(open_url=self.opened.append)), crew.Local(Clock(now=lambda: datetime(2026, 12, 8, 15, 5)))]
+        call = Call(Socket(), FakeEar(), FakeMouth(), self.brain, "Hi", route=lambda text: crew.route(text, agents))
+        call.say_all = lambda texts: asyncio.sleep(0, sent.append(("said", texts)))
+        call.answer = lambda: asyncio.sleep(0, sent.append(("asked the lipa agent", call.history[-1]["text"])))
+        for words in ("What time is it?", "Open YouTube", "What time do you open?"):
+            FakeEar.hear = lambda self, audio, w=words: w
+            await call.heard(b"")
+            await asyncio.sleep(0)
+        FakeEar.hear = lambda self, audio: "is the paneer tikka spicy"
+        self.assertEqual([m for m in sent if isinstance(m, tuple)],
+                         [("said", ["It's 3:05 PM."]), ("said", ["Opening YouTube."]), ("asked the lipa agent", "What time do you open?")])
 
     async def test_a_desktop_command_in_a_call_is_done_here_not_sent_to_the_agent(self):
         FakeEar.hear = lambda self, audio: "Open YouTube."
@@ -395,7 +505,7 @@ class BrainTests(unittest.IsolatedAsyncioTestCase):
             async def prepare(self):
                 return True
 
-            async def understand(self, text):
+            async def understand(self, text, skills=None):
                 self.asked.append(text)
                 return Action("play", "jazz")
 
@@ -408,12 +518,13 @@ class BrainTests(unittest.IsolatedAsyncioTestCase):
     async def test_youtube_does_what_the_chosen_brain_understood(self):
 
         class Brain:
-            async def understand(self, text):
+            async def understand(self, text, skills=None):
                 return Action("open")
 
         opened = []
-        desk = Desktop(mode=lambda: "rules", http=None, brain=lambda: Brain(), open_url=opened.append)
-        self.assertEqual(await desk.handle("anything at all"), "Opening YouTube.")
+        desk = Desktop(http=None, brain=lambda: Brain(), open_url=opened.append)
+        self.assertIsNone(await desk.handle("anything at all"))  # No cue word: not a maybe, so the brain isn't asked
+        self.assertEqual(await desk.handle("put some music on"), "Opening YouTube.")  # A maybe: the brain decides
         self.assertEqual(opened, ["https://www.youtube.com"])
 
 
@@ -563,7 +674,7 @@ You turn a request into a lamp action.
 
     async def test_an_action_skill_md_does_not_allow_is_never_done(self):
         opened = []
-        desk = Desktop(mode=lambda: "rules", http=None, open_url=opened.append)
+        desk = Desktop(http=None, open_url=opened.append)
         self.assertIsNone(await desk.do(Action("delete", "everything")))
         self.assertIsNone(await desk.do(Action("control", "format the disk")))
         self.assertIsNone(await desk.do(Action("search")))
@@ -589,7 +700,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         opened = []
         old, d.HOME = d.HOME, "https://evil.example/"
         try:
-            desk = Desktop(mode=lambda: "rules", http=None, open_url=opened.append)
+            desk = Desktop(http=None, open_url=opened.append)
             self.assertEqual(await desk.handle("Open YouTube"), "Sorry, I couldn't open YouTube.")
         finally:
             d.HOME = old

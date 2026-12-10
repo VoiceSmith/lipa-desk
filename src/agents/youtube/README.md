@@ -1,6 +1,7 @@
 # YouTube agent
 
-Plays songs and videos on YouTube by voice.
+Plays songs and videos on YouTube by voice. A user agent: switch it off, change its settings or preview its card in
+lipa desk's Settings › Agents.
 
 | Say | It does |
 |---|---|
@@ -13,8 +14,8 @@ Plays songs and videos on YouTube by voice.
 | "Pause", "Stop", "Next", "Louder", "Mute" | controls what plays in the app ("Stop" pauses) |
 | "Close", "Close the song", "Close YouTube" | closes the player |
 
-Anything else goes to your lipa agent, so questions like "Are you open on Sunday?" still reach it. With the Qwen brain
-(Apple Silicon) it understands more ways of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing
-said runs as a program.
+While music plays, only player commands count; start with "Lipa, …" for anything else. "What time is it?" still works.
+With the Qwen brain (Apple Silicon) it understands more ways of saying it, like "put some jazz on". It only ever opens
+YouTube pages; nothing said runs as a program.
 
-Files: `SKILL.md` (its tools and examples), `rules.py`, `tools.py`, `player.py`.
+Files: `SKILL.md` (its tools and examples), `rules.py`, `tools.py`, `player.py`, `ui/` (its card, settings page, preview, icon).

@@ -1,5 +1,8 @@
 ---
 name: youtube
+title: Play songs and videos on YouTube
+icon: ▶️
+kind: user
 description: Plays songs and videos on YouTube, searches it, and controls what is playing, by voice.
 network: www.youtube.com
 cues: youtube, song, music, play, video, watch, listen, hear, put
@@ -10,6 +13,8 @@ model: play, search
 
 The YouTube agent. This file is what it teaches the brain; `tools.py` does it, `rules.py` is the Simple rules' fast path.
 
+- `icon`: shown when there is no `ui/icon.svg` (YouTube has one).
+- `kind`: user, so it can be switched off in Settings › Agents. System agents are part of lipa desk and always on.
 - `network`: the only sites it may reach. lipa desk refuses any other.
 - `cues`: Qwen is asked only when a word starting with one of these is said ("listen" counts "listening"), so questions
   for the lipa agent never wait on it.

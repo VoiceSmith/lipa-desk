@@ -2,7 +2,8 @@
 checks that keep a brain to it. Markdown declares and teaches; code does, and every action is checked here before it is done.
 
 SKILL.md (agents/youtube/SKILL.md is the example):
-  front matter  name, description, network (sites), cues (word starts that make it worth asking a model), model (tools a model may name)
+  front matter  name, title, icon, kind (system: always on, part of lipa desk; user: can be switched off), description,
+                network (sites), cues (word starts that make it worth asking a model), model (tools a model may name)
   ## Prompt     what a model is told first
   ## Tools      - `play(target, style?: lyrics|video)`: what it does      (target and style, optional with ?, choices with |)
   ## Examples   - "Play hello with lyrics" → play(hello, lyrics)          (→ none: not for this agent; (model): only a model gets it)
@@ -18,6 +19,7 @@ from .action import Action
 
 PARAMS = ("target", "style")  # An Action's arguments, in order
 MAX = 80  # Longest argument a model may give: a song, a search, not a paragraph
+KINDS = ("system", "user")
 TOOL = re.compile(r"^-\s+`(\w+)\((.*?)\)`:\s*(.+)$")
 PARAM = re.compile(r"^(\w+)(\?)?(?::\s*([\w|-]+))?$")
 EXAMPLE = re.compile(r'^-\s+"(.+?)"\s+→\s+(none|(\w+)\((.*?)\))(\s+\(model\))?$')
@@ -50,6 +52,9 @@ class Skills:
     said, and reads its answer with parse."""
     name: str
     description: str
+    title: str
+    icon: str
+    kind: str
     network: "tuple[str, ...]"
     cues: re.Pattern
     tools: "dict[str, Tool]"
@@ -103,6 +108,36 @@ class Skills:
         return "\n".join(lines) + "\nRequest: "
 
 
+def together(skills: "list[Skills]") -> str:
+    """One prompt for several agents, so a model is asked once, not once each: their tools named agent.tool."""
+    lines = ["You turn a spoken request into one action for one of these agents, as JSON.", "Actions:"]
+    for s in skills:
+        for name in s.model:
+            tool = s.tools[name]
+            lines.append(f"{as_json(Action(f'{s.name}.{name}', **{p.name: '<' + p.name + '>' for p in tool.params if not p.optional}))} "
+                         f"{s.name}: {tool.what}")
+    lines += ['{"tool":"none"} when it is not a request for any of them.', "Reply with the JSON only."]
+    for s in skills:
+        for e in s.examples:
+            if e.action and e.action.kind in s.model:
+                named = Action(f"{s.name}.{e.action.kind}", e.action.target, e.action.style)
+                lines += [f"Request: {e.said}", as_json(named)]
+    return "\n".join(lines) + "\nRequest: "
+
+
+def chosen(skills: "list[Skills]", out: str) -> "tuple[str, Action] | None":
+    """A model's answer to together() -> (which agent, its action), checked by that agent's Skills like any answer."""
+    m = re.search(r"\{.*?\}", out, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        return None
+    name, _, tool = str(d.get("tool", "") if isinstance(d, dict) else "").partition(".")
+    s = next((s for s in skills if s.name == name), None)
+    a = s.parse(json.dumps({**d, "tool": tool})) if s and tool else None
+    return (s.name, a) if a else None
+
+
 def as_json(a: "Action | None") -> str:
     d = {"tool": a.kind if a else "none"}
     d.update({p: getattr(a, p) for p in PARAMS if a and getattr(a, p)})
@@ -150,6 +185,11 @@ def example_of(line: str) -> Example:
     return Example(m.group(1), action, bool(m.group(5)))
 
 
+def cues_of(cues: "tuple[str, ...]") -> re.Pattern:
+    """Word starts that make a sentence worth asking a model about; none: never worth it (the agent's rules know it all)."""
+    return re.compile(r"\b(?:" + "|".join(map(re.escape, cues)) + ")", re.I) if cues else re.compile(r"(?!)")
+
+
 def load(path: Path, rules: "Callable[[str], Action | None]") -> Skills:
     """Reads an agent's SKILL.md. A mistake in it (a tool a model may name that isn't listed, an example no tool allows) stops
     here, with the line, never at someone's command."""
@@ -159,8 +199,12 @@ def load(path: Path, rules: "Callable[[str], Action | None]") -> Skills:
     for name in words(front.get("model", "")):
         if name not in tools:
             raise ValueError(f"{path}: model may name {name}, which isn't under ## Tools")
-    skills = Skills(name=front["name"], description=front.get("description", ""), network=words(front.get("network", "")),
-                    cues=re.compile(r"\b(?:" + "|".join(map(re.escape, words(front.get("cues", "")))) + ")", re.I),  # Word starts
+    kind = front.get("kind", "user")
+    if kind not in KINDS:
+        raise ValueError(f"{path}: kind is system or user, not {kind}")
+    skills = Skills(name=front["name"], description=front.get("description", ""), title=front.get("title", front["name"]),
+                    icon=front.get("icon", "🧩"), kind=kind, network=words(front.get("network", "")),
+                    cues=cues_of(words(front.get("cues", ""))),
                     tools=tools, model=words(front.get("model", "")), examples=[example_of(x) for x in items("examples")],
                     rules=rules, intro=parts.get("prompt", ""))
     for e in skills.examples:

@@ -1,0 +1,212 @@
+"""Agents in their own processes, and every sentence broadcast to them (lipa_speech.crew, lipa_core.runner)."""
+import asyncio
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+from pathlib import Path
+
+from lipa_core import Action, Claim, Memory
+from lipa_core.skill import chosen, together
+from lipa_speech import crew
+from lipa_speech.settings import Settings
+
+from agents.clock import Clock
+from agents.youtube import SKILLS as YOUTUBE, YouTube
+
+AGENTS = Path(__file__).parent.parent / "src" / "agents"
+
+
+class Fake:
+    """An agent that answers "can you?" as told, and records what it was told."""
+
+    def __init__(self, name, claim, kind="user", on=True):
+        self.skills = type("S", (), {"name": name, "kind": kind, "title": name})()
+        self.answer, self.on, self.done, self.told = claim, (lambda: on), [], []
+        self.asked = 0
+
+    async def claim(self, text):
+        self.asked += 1
+        return self.answer
+
+    async def do(self, action):
+        self.done.append(action)
+        return f"{self.skills.name} did {action.kind}"
+
+    def taken(self, by, text):
+        self.told.append(by)
+
+
+class Brain:
+    def __init__(self, picks=None):
+        self.picks, self.asked = picks, []
+
+    async def choose(self, text, skills):
+        self.asked.append([s.name for s in skills])
+        return self.picks
+
+
+class RouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_every_agent_that_is_on_hears_it_and_the_sure_one_does_it(self):
+        a, b = Fake("a", Claim("no")), Fake("b", Claim("sure", Action("go")))
+        off = Fake("off", Claim("sure", Action("go")), on=False)
+        self.assertEqual(await crew.route("go", [a, b, off]), ("b did go", "b"))
+        self.assertEqual((a.asked, b.asked, off.asked), (1, 1, 0))  # Asked together; one switched off isn't asked
+        self.assertEqual((a.told, b.done), (["b"], [Action("go")]))  # The rest know someone is doing it
+
+    async def test_one_holding_the_mic_silences_all_but_a_sure_system_agent(self):
+        music, other = Fake("youtube", Claim("hold")), Fake("other", Claim("sure", Action("go")))
+        clock = Fake("clock", Claim("no"), kind="system")
+        brain = Brain(("other", Action("go")))
+        self.assertEqual(await crew.route("we will rock you", [music, other, clock], brain), ("", "youtube"))
+        self.assertEqual((other.done, brain.asked), ([], []))  # User agents and the model don't hear it
+        clock.answer = Claim("sure", Action("time"))
+        self.assertEqual(await crew.route("what time is it", [music, other, clock], brain), ("clock did time", "clock"))
+
+    async def test_while_music_plays_the_clock_still_tells_the_time(self):
+        from datetime import datetime
+        from agents.youtube import AppPlayer
+        desk = YouTube(player=AppPlayer(emit=[].append), settings=Memory({"youtube": {"play_in": "app"}}))
+        desk.app_player.playing = True
+        agents = [crew.Local(desk), crew.Local(Clock(now=lambda: datetime(2026, 12, 8, 15, 5)))]
+        self.assertEqual(await crew.route("What time is it?", agents), ("It's 3:05 PM.", "clock"))
+        self.assertEqual(await crew.route("is it time to go baby", agents), ("", "youtube"))  # Lyrics: still nobody
+
+    async def test_a_tie_goes_to_the_system_agent_then_the_first(self):
+        x, y = Fake("x", Claim("sure", Action("go"))), Fake("y", Claim("sure", Action("go")), kind="system")
+        self.assertEqual((await crew.route("go", [x, y]))[1], "y")
+        z = Fake("z", Claim("sure", Action("go")))
+        self.assertEqual((await crew.route("go", [x, z]))[1], "x")
+
+    async def test_only_maybes_ask_the_model_once_for_all_of_them(self):
+        a, b, c = Fake("a", Claim("maybe")), Fake("b", Claim("maybe")), Fake("c", Claim("no"))
+        brain = Brain(("b", Action("play", "jazz")))
+        self.assertEqual(await crew.route("put some jazz on", [a, b, c], brain), ("b did play", "b"))
+        self.assertEqual(brain.asked, [["a", "b"]])  # One question, both maybes in it
+        self.assertEqual(await crew.route("put some jazz on", [a, b, c], Brain(None)), (None, ""))  # Model says none
+
+    async def test_nobody_means_the_lipa_agent_and_the_model_is_not_asked(self):
+        brain = Brain(("a", Action("go")))
+        self.assertEqual(await crew.route("are you open sunday", [Fake("a", Claim("no"))], brain), (None, ""))
+        self.assertEqual(brain.asked, [])
+
+    def test_one_prompt_for_several_agents_and_its_answer_checked_by_the_chosen_one(self):
+        import copy
+        spotify = copy.copy(YOUTUBE)
+        spotify.name = "spotify"
+        prompt = together([YOUTUBE, spotify])
+        self.assertIn('"tool":"youtube.play"', prompt)
+        self.assertIn('"tool":"spotify.search"', prompt)
+        self.assertEqual(chosen([YOUTUBE, spotify], '{"tool":"spotify.play","target":"Jazz"}'), ("spotify", Action("play", "jazz")))
+        for bad in ['{"tool":"youtube.open"}', '{"tool":"nobody.play","target":"x"}', '{"tool":"none"}', "nonsense"]:
+            self.assertIsNone(chosen([YOUTUBE, spotify], bad), bad)  # open isn't for the model; unknown agents; none
+
+    def test_youtube_holds_the_mic_while_music_plays_without_doing_anything(self):
+        from agents.youtube import AppPlayer
+        lines = []
+        desk = YouTube(player=AppPlayer(emit=lines.append), settings=Memory({"youtube": {"play_in": "app"}}))
+        desk.app_player.playing = True
+        self.assertEqual(desk.claim("we will rock you").level, "hold")
+        self.assertEqual(desk.claim("Stop"), Claim("sure", Action("control", "pause"), "Stop"))
+        self.assertEqual(desk.claim("Lipa, what time is it?").level, "no")  # Named: for someone else
+        self.assertEqual(lines, [])  # A claim does nothing
+
+
+class ProcessTests(unittest.IsolatedAsyncioTestCase):
+    """Real agent processes."""
+
+    async def remote(self, folder: Path, module: str, settings=None):
+        r = crew.Remote(folder, module, settings or Settings(), tell_app=self.lines.append)
+        await r.start()
+        await asyncio.wait_for(r.ready.wait(), 30)
+        self.addAsyncCleanup(r.stop)
+        return r
+
+    def setUp(self):
+        self.lines = []
+
+    async def test_the_clock_in_its_own_process_claims_does_and_keeps_its_settings(self):
+        settings = Settings()
+        clock = await self.remote(AGENTS / "clock", "agents.clock", settings)
+        self.assertEqual((clock.state, clock.schema, clock.settings()), ("running", {"hours": ("12", "24")}, {"hours": "12"}))
+        self.assertEqual(await clock.claim("What time is it?"), Claim("sure", Action("time"), "What time is it?"))
+        self.assertEqual((await clock.claim("Are you open on Sunday?")).level, "no")
+        self.assertRegex(await clock.do(Action("time")), r"^It's \d+(:\d\d)? (AM|PM)\.$")
+        self.assertIsNone(await clock.do(Action("explode")))  # Not one of its tools
+        await clock.set_setting("hours", "24")
+        self.assertEqual(settings.agent_settings, {"clock": {"hours": "24"}})
+        self.assertRegex(await clock.do(Action("time")), r"^It's \d+:\d\d\.$")  # It knows at once
+        with self.assertRaises(ValueError):
+            await clock.set_setting("hours", "36")
+
+    async def test_youtube_tells_the_app_only_through_lipa_desk(self):
+        settings = Settings()
+        settings.set("youtube", "play_in", "app")
+        r = crew.Remote(AGENTS / "youtube", "agents.youtube", settings, in_app=True, tell_app=self.lines.append)
+        await r.start()
+        await asyncio.wait_for(r.ready.wait(), 30)
+        self.addAsyncCleanup(r.stop)
+        self.assertEqual(await r.do(Action("control", "pause")), "Paused.")
+        self.assertEqual(self.lines, ['LIPA_PLAYER {"do": "pause"}'])
+        r.received({"type": "app", "line": "LIPA_TALK"})  # Anything else an agent says for the app is dropped
+        r.received({"type": "app", "line": 'LIPA_PLAYER {}\nLIPA_TALK'})
+        self.assertEqual(len(self.lines), 1)
+
+    async def test_a_crashed_agent_is_started_again_and_the_engine_carries_on(self):
+        crew_restarts = crew.RESTARTS
+        crew.RESTARTS = (0.1,)
+        self.addCleanup(setattr, crew, "RESTARTS", crew_restarts)
+        clock = await self.remote(AGENTS / "clock", "agents.clock")
+        first = clock.proc.pid
+        clock.ready.clear()
+        os.kill(first, signal.SIGKILL)
+        self.assertEqual((await clock.claim("What time is it?")).level, "no")  # While it's down: no, not an error
+        await asyncio.wait_for(clock.ready.wait(), 30)
+        self.assertNotEqual(clock.proc.pid, first)
+        self.assertEqual((await clock.claim("What time is it?")).level, "sure")
+
+    def test_when_lipa_desk_dies_its_agents_die_too(self):
+        """A parent that starts the clock agent, then is killed outright: the agent goes too."""
+        with tempfile.TemporaryDirectory() as d:
+            pid_file = Path(d) / "agent.pid"
+            parent = textwrap.dedent(f"""
+                import asyncio, sys
+                from pathlib import Path
+                from lipa_speech import crew
+                from lipa_speech.settings import Settings
+                async def main():
+                    r = crew.Remote(Path({str(AGENTS / 'clock')!r}), "agents.clock", Settings())
+                    await r.start()
+                    await r.ready.wait()
+                    Path({str(pid_file)!r}).write_text(str(r.proc.pid))
+                    await asyncio.sleep(60)
+                asyncio.run(main())
+            """)
+            env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+            proc = subprocess.Popen([sys.executable, "-c", parent], env=env)
+            for _ in range(300):
+                if pid_file.exists() and pid_file.read_text():
+                    break
+                time.sleep(0.1)
+            child = int(pid_file.read_text())
+            proc.kill()  # No chance to clean up
+            proc.wait()
+            for _ in range(50):
+                try:
+                    os.kill(child, 0)
+                except ProcessLookupError:
+                    return  # Gone
+                time.sleep(0.1)
+            os.kill(child, signal.SIGKILL)
+            self.fail("the agent outlived lipa desk")
+
+    def test_every_agent_in_the_folder_is_found_system_first(self):
+        self.assertEqual([m for _, m in crew.found(AGENTS)], ["agents.clock", "agents.youtube"])
+
+
+if __name__ == "__main__":
+    unittest.main()

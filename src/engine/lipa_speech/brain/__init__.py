@@ -28,8 +28,12 @@ class RulesThenModel:
     async def prepare(self) -> bool:
         return await self.model.prepare()
 
-    async def understand(self, text: str) -> "Action | None":
-        return await self.rules.understand(text) or await self.model.understand(text)
+    async def understand(self, text: str, skills: "list[Skills] | None" = None) -> "Action | None":
+        return await self.rules.understand(text, skills) or await self.model.understand(text, skills)
+
+    async def choose(self, text: str, skills: "list[Skills]") -> "tuple[str, Action] | None":
+        """The agents' rules were asked first (their claims); this is only for the maybes: the model, once."""
+        return await self.model.choose(text, skills)
 
 
 def make_brains(models: Path, skills: "list[Skills]") -> dict:

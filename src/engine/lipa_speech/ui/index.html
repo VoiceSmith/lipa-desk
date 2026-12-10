@@ -45,9 +45,6 @@
   .lines:empty { display: none; }
   .line { padding: 7px 11px; border-radius: 12px; background: var(--soft); font-size: 14px; max-width: 88%; }
   .line.you { align-self: flex-end; background: var(--ink); color: #fff; }
-  .player .now { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-  .player .now small { color: var(--muted); }
-  .player .now b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
   .controls { display: flex; justify-content: center; gap: 10px; margin: 12px 0 6px; }
   .controls button { width: 52px; height: 44px; padding: 0; font-size: 18px; }
   .controls button.on { background: var(--brand); color: #fff; }
@@ -57,7 +54,9 @@
   footer a { font-weight: 600; }
   footer a { color: inherit; }
   main { padding: 18px 16px 28px; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  header h1 { display: flex; align-items: center; gap: 8px; }
+  .logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }  /* The app's icon (src-tauri/icons/64x64.png) */
   h1 { font-size: 20px; }
   .sub { margin: 2px 0 14px; font-size: 13.5px; }
   .tabs { display: flex; gap: 4px; padding: 4px; background: #f1f0f7; border-radius: 12px; margin-bottom: 14px; }
@@ -92,34 +91,56 @@
   .badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eef2ff; color: #4f46e5; vertical-align: 1px; }
   .badge.local { background: #ecfdf5; color: #047857; }
   .badge.online { background: #fff7ed; color: #c2410c; }
-  .player { padding: 12px 16px; }
-  .player .controls { margin: 8px 0 0; }
+  .above { margin: 18px 0 8px; text-align: center; font-size: 14.5px; }
+  section > .above:first-child { margin-top: 4px; }
+  .group { margin: 14px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .group:first-of-type { margin-top: 0; }
+  .agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .agent { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .agent .icon { font-size: 18px; line-height: 1; }
+  .icon img { display: block; width: 22px; height: 22px; object-fit: contain; }
+  .agent-head .icon img { width: 20px; height: 20px; }
+  .agent b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .agent b::-webkit-scrollbar { display: none; }  /* One line that scrolls sideways, without a scrollbar */
+  .agent b.more { mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .agent .acts { display: flex; gap: 4px; align-items: center; }
+  .agent .acts .switch, .agent .acts .locked { margin-left: 4px; }
+  .tiny { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; }
+  .tiny svg { width: 15px; height: 15px; }
+  .small { padding: 6px 10px; font-size: 13px; }
+  .locked { display: inline-block; width: 40px; flex: none; text-align: center; color: var(--muted); font-size: 14px; }  /* Where a switch would be */
+  .switch { position: relative; width: 40px; height: 24px; padding: 0; border-radius: 999px; background: #d4d4de; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(17, 17, 27, .2); transition: left .15s; }
+  .switch.on { background: var(--ok); } .switch.on::after { left: 19px; }
+  .agent-head { display: flex; align-items: center; gap: 10px; }
+  .agent-head .back { padding: 6px 10px; font-size: 13px; }
+  .agent-head h3 { margin: 0; flex: 1; font-size: 16px; }
+  .views { display: flex; gap: 4px; padding: 4px; background: #f1f0f7; border-radius: 10px; margin: 12px 0; }
+  .views button { flex: 1; padding: 7px; font-size: 13.5px; background: transparent; color: var(--muted); border-radius: 7px; }
+  .views button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(17, 17, 27, .12); }
+  .preview-frame { padding: 14px; border: 1px dashed var(--line); border-radius: 12px; background: #fafaff; }
+  iframe.agent-frame { display: block; width: 100%; height: 0; border: 0; background: transparent; color-scheme: light; }
+  #widgets iframe.agent-frame { margin-bottom: 12px; }
+  .states { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .states button { padding: 4px 9px; border-radius: 999px; font-size: 12px; background: #f1f0f7; color: var(--muted); }
+  .states button.on { background: var(--brand); color: #fff; }
 </style>
 </head>
 <body>
 <main>
-  <header><h1><a class="lipa-link" title="lipa.live">lipa</a> desk</h1><span class="dot" id="dot" title="Status"></span></header>
+  <header><h1><img class="logo" alt="" src="data:image/png;base64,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"><span><a class="lipa-link" title="lipa.live">lipa</a> desk</span></h1><span class="dot" id="dot" title="Status"></span></header>
   <p class="sub">Talk to your lipa agent in English. Speech uses your computer.</p>
 
   <nav class="tabs" role="tablist">
     <button class="on" data-tab="talk" role="tab">🎙 Talk</button>
-    <button data-tab="music" role="tab">🎵 Music</button>
     <button data-tab="focus" role="tab">🎧 Focus</button>
     <button data-tab="settings" role="tab">⚙ Settings</button>
   </nav>
 
-  <div class="card player" id="player" hidden>
-    <div class="now"><small>Now playing</small><b id="nowTitle"></b></div>
-    <div class="controls">
-      <button data-do="previous" aria-label="Previous" title="Previous">⏮</button>
-      <button id="playPause" aria-label="Pause" title="Pause">⏸</button>
-      <button data-do="next" aria-label="Next" title="Next">⏭</button>
-      <button id="muteBtn" aria-label="Mute" title="Mute">🔇</button>
-      <button data-do="close" aria-label="Close YouTube" title="Close YouTube">✕</button>
-    </div>
-  </div>
 
   <section data-pane="talk">
+  <div id="widgets"></div>  <!-- Agents' widgets (their widget.html), each in its sandboxed frame, while they say they're visible -->
     <div class="card talk">
       <div class="status"><span id="state">Starting…</span></div>
       <div class="connected" id="connected" hidden title="Connected from your lipa dashboard">🔌 Connected · <span id="agentName"></span><button id="disconnect" aria-label="Disconnect" title="Disconnect">✕</button></div>
@@ -131,18 +152,6 @@
       <a class="page-link" id="pageLink" hidden>Open your lipa page</a>
     </div>
 
-    <div class="card">
-      <label for="voice">Voice</label>
-      <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
-      <div id="loginRow" hidden>
-        <label for="atLogin">Start</label>
-        <select id="atLogin" data-save="start_at_login">
-          <option value="tray">On system start</option>
-          <option value="manual">Manually</option>
-        </select>
-      </div>
-      <div class="msg" id="savedTalk" style="margin-top:8px"></div>
-    </div>
 
     <button class="promo-open" id="promoOpen">Build your voice agent in a minute →</button>
     <div class="card promo" id="promo" hidden>
@@ -158,38 +167,27 @@
     </div>
   </section>
 
-  <section data-pane="music" hidden>
-    <div class="card">
-      <h3>YouTube</h3>
-      <div id="playInRow" hidden>
-        <label for="playIn">Play in</label>
-        <select id="playIn" data-save="play_in"><option value="browser">My browser</option><option value="app">This app (pause, next, mute by voice)</option></select>
-      </div>
-      <label for="plays">YouTube plays</label>
-      <select id="plays" data-save="plays">
-        <option value="music">Music: video songs</option>
-        <option value="lyrics">Lyrics: songs with their lyrics</option>
-        <option value="video">Videos: anything you ask for</option>
-      </select>
-      <label for="commands">Music by voice</label>
-      <select id="commands" data-save="commands">
-        <option value="off">Off</option>
-        <option value="rules">On</option>
-      </select>
-      <div class="hint" id="commandsHint">While music plays in this app, start with “Lipa, …” to ask your agent.</div>
-      <div class="msg" id="saved" style="margin-top:8px"></div>
-    </div>
-  </section>
-
   <section data-pane="focus" hidden>
     <div class="card talk"><h3>Focus</h3><div class="hint">Coming soon.</div></div>
   </section>
 
   <section data-pane="settings" hidden>
     <div class="card">
-      <h3>Engine</h3>
-      <label for="brain">Brain</label>
-      <select id="brain" data-save="brain">
+      <label for="voice">Voice</label>
+      <select id="voice" data-save="voice"><option value="female">Female</option><option value="male">Male</option></select>
+      <div id="loginRow" hidden>
+        <label for="atLogin">Start</label>
+        <select id="atLogin" data-save="start_at_login">
+          <option value="tray">On system start</option>
+          <option value="manual">Manually</option>
+        </select>
+      </div>
+      <div class="msg" id="savedTalk" style="margin-top:8px"></div>
+    </div>
+
+    <h3 class="above">Brain</h3>
+    <div class="card">
+      <select id="brain" data-save="brain" aria-label="Brain">
         <option value="rules">Simple rules</option>
         <option value="qwen">Qwen2.5 0.5B</option>
       </select>
@@ -197,6 +195,40 @@
       <div class="msg" id="savedBrain" style="margin-top:8px"></div>
       <div class="parts" id="parts" style="margin-top:12px"></div>
       <div class="hint">Using your own models is coming.</div>
+    </div>
+
+    <div id="agentsCard">
+    <h3 class="above">Agents</h3>
+    <div class="card">
+      <div class="group">System</div>
+      <div class="agents" id="systemAgents"></div>
+      <div class="group">User</div>
+      <div class="agents" id="userAgents"></div>
+    </div>
+    </div>
+
+    <div class="card" id="agentPage" hidden>
+      <div class="agent-head">
+        <button class="back" id="agentBack" aria-label="Back to agents">←</button>
+        <h3 id="agentTitle"></h3>
+        <button class="switch" id="agentSwitch" role="switch" aria-label="On or off"></button>
+      </div>
+      <div class="hint" id="agentAbout"></div>
+      <div class="views">
+        <button data-view="settings" class="on">Settings</button>
+        <button data-view="preview">Preview</button>
+      </div>
+
+      <div data-view="settings"><div id="agentSettings"></div><div class="hint" id="noSettings" hidden>This agent has no settings.</div></div>
+      <div data-view="preview">
+        <div id="previewWith" hidden>
+          <div class="states" id="states"></div>
+          <div class="preview-frame" id="agentPreview"></div>
+          <div class="hint" id="previewHint"></div>
+        </div>
+        <div class="hint" id="noWidget" hidden>This agent shows nothing on the main screen.</div>
+      </div>
+      <div class="msg" id="savedAgent" style="margin-top:8px"></div>
     </div>
   </section>
 
@@ -243,12 +275,14 @@ async function look() {
   } catch { $('state').textContent = 'The voice engine isn’t running'; $('dot').className = 'dot bad'; return; }
   const s = current;
   showParts(s.parts);
+  showAgents(s.agents || []);
+  showWidgets(s.agents || []);
   if (!filled) {
     filled = true;
-    $('playInRow').hidden = $('loginRow').hidden = !s.player?.in_app;  // Only in the desktop app
+    $('loginRow').hidden = !s.in_app;  // Only in the desktop app
   }
   if (!document.activeElement?.dataset?.save) {  // Also changed by voice
-    $('voice').value = s.voice; $('commands').value = s.commands; $('plays').value = s.plays; $('playIn').value = s.play_in; $('atLogin').value = s.start_at_login === 'manual' ? 'manual' : 'tray';  // Default: on system start
+    $('voice').value = s.voice; $('atLogin').value = s.start_at_login === 'manual' ? 'manual' : 'tray';  // Default: on system start
   }
   $('version').textContent = s.version;
   const failed = s.step.startsWith("Couldn't");
@@ -256,20 +290,12 @@ async function look() {
   $('state').innerHTML = s.ready ? 'Ready' : `${s.step || 'Starting'}…` + (s.first_time ? ' <small>The first time it downloads about 0.6 GB.</small>' : '');
   if (failed) $('state').textContent = s.step;
   $('mic').disabled = !s.ready;
-  if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${who(s)}` : 'Tap to talk · ask for any song';
+  if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${who(s)}` : 'Tap to talk · ask anything';
   $('connected').hidden = !s.slug;
   $('agentName').textContent = who(s);
   if (talks !== null && s.talks > talks) window.lipaTalk();  // Also when this screen is open in a browser, not the app
   talks = s.talks;
   $('pageLink').hidden = !s.slug;
-  const p = s.player || {};
-  $('player').hidden = !(p.in_app && p.title);
-  $('nowTitle').textContent = p.title;
-  $('playPause').textContent = p.playing ? '⏸' : '▶';
-  $('playPause').title = $('playPause').ariaLabel = p.playing ? 'Pause' : 'Play';
-  $('muteBtn').classList.toggle('on', !!p.muted);
-  $('muteBtn').textContent = p.muted ? '🔈' : '🔇';
-  $('muteBtn').title = $('muteBtn').ariaLabel = p.muted ? 'Unmute' : 'Mute';
 }
 
 $('pageLink').onclick = () => { location.href = `/${current.slug}`; };
@@ -278,15 +304,6 @@ $('disconnect').onclick = async () => {  // Back to YouTube only; connect again 
   const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: '' }) });
   if (res.ok) { current = await res.json(); look(); }
 };
-
-// --- The app's YouTube player: the same controls as by voice ---
-async function control(name) {
-  const res = await fetch('/lipa-speech/player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: name }) });
-  if (res.ok) { current = await res.json(); look(); }
-}
-document.querySelectorAll('.controls [data-do]').forEach(b => { b.onclick = () => control(b.dataset.do); });
-$('playPause').onclick = () => control(current?.player?.playing ? 'pause' : 'resume');
-$('muteBtn').onclick = () => control(current?.player?.muted ? 'unmute' : 'mute');
 
 // --- Tap to talk: the microphone to the engine (16 kHz, 16-bit), its voice back; the same call the lipa page makes ---
 let call = null, asked = 0;
@@ -374,6 +391,151 @@ function hangUp(keepLabel) {
   if (!keepLabel) $('micLabel').textContent = 'Tap to talk';
   look();
 }
+
+// --- Settings › Agents: system agents (always on) and user agents (a switch, their settings and a preview) ---
+let agentsShown = '', opened = null, view = 'settings';
+// Icons from Feather (feathericons.com), MIT
+const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const GEAR = svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>');
+const EYE = svg('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>');
+const icon = (a) => a.icon_url ? `<img src="${esc(a.icon_url)}" alt="">` : esc(a.icon);  // Its icon.svg, or its emoji
+function showAgents(agents) {
+  const row = (a) => `<div class="agent" data-name="${esc(a.name)}" title="${esc(a.description)}"><span class="icon">${icon(a)}</span><b>${esc(a.title)}</b>`
+    + '<span class="acts">'
+    + (a.kind !== 'system' || a.settings_page ? `<button class="tiny" data-open="settings" title="Settings" aria-label="Settings">${GEAR}</button>` : '')
+    + (a.kind !== 'system' || a.widget ? `<button class="tiny" data-open="preview" title="Preview" aria-label="Preview">${EYE}</button>` : '')
+    + (a.kind === 'system' ? '<span class="locked" title="Part of lipa desk: always on" aria-label="Always on">🔒</span>'  // No switch
+       : `<button class="switch${a.on ? ' on' : ''}" role="switch" aria-checked="${a.on}" aria-label="${esc(a.title)} on or off"></button>`)
+    + '</span></div>';
+  const html = JSON.stringify(agents);
+  if (html !== agentsShown) {
+    agentsShown = html;
+    const sys = agents.filter(a => a.kind === 'system'), own = agents.filter(a => a.kind !== 'system');
+    $('systemAgents').innerHTML = sys.map(row).join('') || '<div class="hint">Built into lipa desk. None yet.</div>';
+    $('userAgents').innerHTML = own.map(row).join('') || '<div class="hint">None yet.</div>';
+    document.querySelectorAll('.agent b').forEach(t => {  // Fades at the edge while more of the title is to the right
+      const more = () => t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
+      t.onscroll = more; new ResizeObserver(more).observe(t);  // Also once the Settings tab shows it
+    });
+    document.querySelectorAll('.agent').forEach(el => {
+      const a = agents.find(x => x.name === el.dataset.name);
+      el.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => openAgent(a.name, b.dataset.open); });
+      el.querySelector('.switch')?.addEventListener('click', () => switchAgent(a, !a.on));
+    });
+  }
+  if (opened) {
+    const a = agents.find(x => x.name === opened);
+    if (!a) return closeAgent();
+    $('agentTitle').innerHTML = `<span class="icon" style="display:inline-block;vertical-align:-3px">${icon(a)}</span> ${esc(a.title)}`;
+    $('agentAbout').textContent = a.description;
+    $('agentSwitch').hidden = a.kind === 'system';
+    $('agentSwitch').classList.toggle('on', a.on);
+    $('agentSwitch').ariaChecked = a.on;
+    $('agentSwitch').onclick = () => switchAgent(a, !a.on);
+  }
+}
+function openAgent(name, which) {
+  opened = name;
+  $('agentsCard').hidden = true; $('agentPage').hidden = false;
+  showView(which);
+  showAgents(current.agents);
+}
+function closeAgent() { opened = null; $('agentsCard').hidden = false; $('agentPage').hidden = true; }
+function showView(which) {
+  view = which;
+  document.querySelectorAll('.views button').forEach(b => b.classList.toggle('on', b.dataset.view === which));
+  document.querySelectorAll('#agentPage > [data-view]').forEach(el => { el.hidden = el.dataset.view !== which; });
+  const a = current.agents.find(x => x.name === opened);
+  $('noSettings').hidden = a.settings_page;
+  $('noWidget').hidden = a.widget; $('previewWith').hidden = !a.widget;
+  if (which === 'settings' && a.settings_page) frameIn($('agentSettings'), a, 'settings.html');
+  if (which === 'preview' && a.widget) showPreview(a);
+}
+async function showPreview(a) {  // Its widget with each sample state in its preview.json
+  let samples = {};
+  try { samples = await (await fetch(`/lipa-speech/agents/${encodeURIComponent(a.name)}/preview.json`)).json(); } catch {}
+  const names = Object.keys(samples);
+  if (!names.length) samples = { Now: a.status }, names.push('Now');
+  const pick = (name) => {
+    $('states').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.textContent === name));
+    const frame = frameIn($('agentPreview'), a, 'widget.html', samples[name]);
+    $('previewHint').textContent = samples[name].visible === false
+      ? 'Hidden on the Talk screen in this state.' : 'Its card on the Talk screen. Buttons do nothing here.';
+    send(frame);
+  };
+  $('states').innerHTML = names.map(n => `<button>${esc(n)}</button>`).join('');
+  $('states').querySelectorAll('button').forEach(b => { b.onclick = () => pick(b.textContent); });
+  pick(names[0]);
+}
+
+// --- Agents' own pages (widget.html, settings.html): sandboxed frames that can't go online or read this page; they talk to
+// it only by messages (lipa_core/kit/lipa.js): status and settings go in, their tools and setting changes come out ---
+const frames = new Map();  // frame -> {agent, page, sample}: sample set in Preview, where nothing they ask is done
+function frameIn(box, a, page, sample) {
+  let frame = box.querySelector('iframe');
+  const src = `/lipa-speech/agents/${encodeURIComponent(a.name)}/${page}`;
+  if (!frame || frames.get(frame)?.agent !== a.name) {
+    box.innerHTML = '';
+    frame = document.createElement('iframe');
+    frame.className = 'agent-frame';
+    // Sandboxed by its own header (sandbox allow-scripts): no origin of its own, no network; the app's pages refuse frames
+    frame.setAttribute('title', `${a.title}: ${page === 'settings.html' ? 'settings' : 'widget'}`);
+    frame.src = src;
+    box.appendChild(frame);
+  }
+  frames.set(frame, { agent: a.name, page, sample });
+  return frame;
+}
+function send(frame) {  // What it may know: its agent's status (or the sample) and settings
+  const f = frames.get(frame), a = current?.agents?.find(x => x.name === f?.agent);
+  if (!f || !a || !frame.contentWindow) return;
+  frame.contentWindow.postMessage({ lipa: 1, type: 'state', status: f.sample || a.status, settings: a.settings, preview: !!f.sample }, '*');
+}
+window.addEventListener('message', async (e) => {
+  const frame = [...frames.keys()].find(fr => fr.contentWindow === e.source), m = e.data;
+  if (!frame || !m || m.lipa !== 1) return;
+  const f = frames.get(frame), name = encodeURIComponent(f.agent);
+  if (m.type === 'ready') return send(frame);
+  if (m.type === 'size') { frame.style.height = `${Math.min(Math.max(0, +m.height || 0), 1200)}px`; return; }
+  const said = $('savedAgent'), tell = (ok, text) => {
+    if (!opened) return;
+    said.className = 'msg ' + (ok ? 'ok' : 'bad'); said.textContent = text; setTimeout(() => { said.textContent = ''; }, 1500);
+  };
+  if (f.sample) return tell(true, m.type === 'do' ? `In the preview: ${m.tool}(${m.target || ''})` : 'Changes nothing in the preview');
+  const post = (path, body) => fetch(`/lipa-speech/agents/${name}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let res;
+  if (m.type === 'do') res = await post('do', { tool: String(m.tool || ''), target: String(m.target || ''), style: String(m.style || '') });
+  else if (m.type === 'setting') res = await post('settings', { key: String(m.key || ''), value: String(m.value || '') });
+  else return;
+  const out = await res.json();
+  if (res.ok) { current = out; look(); }
+  if (m.type === 'setting') tell(res.ok, res.ok ? 'Saved' : out.error);
+  frames.forEach((_, fr) => send(fr));  // A refused change goes back to what is kept
+});
+function showWidgets(agents) {  // The Talk screen: each agent that is on, has a widget and says it is visible
+  agents.forEach(a => {
+    let box = document.querySelector(`#widgets [data-agent="${CSS.escape(a.name)}"]`);
+    const show = a.on && a.widget && a.status?.visible !== false;
+    if (!box && a.widget) { box = document.createElement('div'); box.dataset.agent = a.name; $('widgets').appendChild(box); }
+    if (!box) return;
+    box.hidden = !show;
+    if (show) send(frameIn(box, a, 'widget.html'));
+  });
+  frames.forEach((f, fr) => { if (!f.sample) send(fr); });
+  [...frames.keys()].forEach(fr => { if (!fr.isConnected) frames.delete(fr); });
+}
+
+async function switchAgent(a, on) {
+  const off = (current.off || []).filter(n => n !== a.name).concat(on ? [] : [a.name]);
+  const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ off }) });
+  const out = await res.json();
+  if (res.ok) { current = out; agentsShown = ''; look(); }
+  const said = opened ? $('savedAgent') : null;
+  if (said) { said.className = 'msg ' + (res.ok ? 'ok' : 'bad'); said.textContent = res.ok ? (on ? `${a.title} is on` : `${a.title} is off`) : out.error;
+              setTimeout(() => { said.textContent = ''; }, 1500); }
+}
+$('agentBack').onclick = closeAgent;
+document.querySelectorAll('.views button').forEach(b => { b.onclick = () => showView(b.dataset.view); });
 
 // --- Tabs ---
 document.querySelectorAll('.tabs button').forEach(b => {

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ..models import fetch
 from lipa_core import Action, Skills
+from lipa_core.skill import chosen, together
 from lipa_core.words import is_question
 
 
@@ -46,11 +47,12 @@ class Qwen:
         prompt = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, tokenize=False)
         return generate(model, tokenizer, prompt=prompt, max_tokens=48, verbose=False)
 
-    async def understand(self, text: str) -> "Action | None":
+    async def understand(self, text: str, skills: "list[Skills] | None" = None) -> "Action | None":
+        """skills: only these agents' (the agent asking); default every one it was taught."""
         if is_question(text):  # For the lipa agent: a model this small takes "Do you play live music?" for a command
             return None
-        for skill in self.skills:
-            if not skill.cues.search(text):
+        for skill in skills or self.skills:
+            if not skill.model or not skill.cues.search(text):  # Nothing a model may name, or not worth asking
                 continue
             if not await self.prepare():
                 return None
@@ -60,6 +62,22 @@ class Qwen:
             if action:
                 return action
         return None
+
+
+    async def choose(self, text: str, skills: "list[Skills]") -> "tuple[str, Action] | None":
+        """The agents that said maybe -> which one, and what it should do: one question to the model for all of them."""
+        if is_question(text):
+            return None
+        skills = [s for s in skills if s.model and s.cues.search(text)]
+        if not skills or not await self.prepare():
+            return None
+        prompt = skills[0].prompt if len(skills) == 1 else together(skills)  # One agent: its own prompt, as it was taught
+        async with self.lock:
+            out = await asyncio.to_thread(self.ask, prompt + text)
+        if len(skills) == 1:
+            action = skills[0].parse(out)
+            return (skills[0].name, action) if action else None
+        return chosen(skills, out)
 
 
 def available() -> bool:

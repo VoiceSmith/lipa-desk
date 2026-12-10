@@ -1,16 +1,20 @@
 """The lipa desk engine: serves a lipa page from this computer, unchanged, and answers its voice socket here.
 
-  GET  /                        the app's home: Talk, Music and Focus
-  GET  /lipa-speech/settings    {site, slug, voice, commands, brain, plays, play_in, ready, step, version, parts, player}
+  GET  /                        the app's home: Talk, Focus and Settings
+  GET  /lipa-speech/settings    {site, slug, voice, brain, off, agents, in_app, ready, step, version, parts}
   POST /lipa-speech/settings    from the home page only: saves to ~/.lipa-speech/settings.json
-  POST /lipa-speech/player      from the home page only: {"do": "pause" | "resume" | "next" | ...} for the app's player window
+  GET  /lipa-speech/agents/{name}/{file}   an agent's own widget.html, settings.html (lipa.js, lipa.css written in; sandboxed,
+                                           offline), preview.json or icon.svg
+  POST /lipa-speech/agents/{name}/do       from the home page only: {tool, target, style}, one of its tools, checked like voice
+  POST /lipa-speech/agents/{name}/settings from the home page only: {key, value}, one of its settings, checked by the agent
+  GET  /lipa-speech/kit/{lipa.js|lipa.css} what agents' pages use to talk to the app and look like it (lipa_core/kit)
   POST /lipa-speech/open-lipa   from the home page only: opens lipa.live (build your own agent), or {"page": "source"}: lipa desk on GitHub
   GET  /lipa-speech/status      {"app": "lipa-speech", "version", "ready", "step"}: how lipa's dashboard finds it
   POST /lipa-speech/hear        WAV audio -> {"text"}: the ear, for your own code (from this computer only; see api.py)
   POST /lipa-speech/speak       {"text", "voice"} -> WAV audio: the mouth, for your own code
   GET  /{slug}                  the lipa page (Talk opens it)
   WS   /ws/_                    Tap to talk on the home screen: the saved page's agent (YouTube only until one is set)
-  WS   /ws/{slug}               the page's voice call: Whisper -> desktop command or lipa's chat -> Kokoro (call.py)
+  WS   /ws/{slug}               the page's voice call: Whisper -> an agent here (YouTube, Clock) or lipa's chat -> Kokoro (call.py)
   anything else                 passed through to the lipa site (scripts, styles, the text chat)
 
 Run: lipa-speech   (LIPA_SITE, LIPA_SLUG, SPEECH_HOST, SPEECH_PORT, SPEECH_CACHE, SPEECH_VOICE override the saved settings)
@@ -22,6 +26,7 @@ import webbrowser
 from importlib import metadata, resources
 import os
 import re
+import sys
 from pathlib import Path
 
 import aiohttp
@@ -34,7 +39,32 @@ from .voice.ear import make_ear
 from .voice.mouth import make_mouth
 from .ports import Ear, Mouth
 from .settings import Settings
+import lipa_core
+from lipa_core import Action
+from . import crew
 from .brain import make_brains
+
+KIT = Path(lipa_core.__file__).resolve().parent / "kit"  # lipa.js and lipa.css, for agents' pages
+KIT_TAGS = {"lipa.css": '<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">',  # How a page asks for them; served written in
+            "lipa.js": '<script src="/lipa-speech/kit/lipa.js"></script>'}
+
+
+class Saved:
+    """Agents' settings, kept in the settings file: a lipa_core.Store. "Lyrics mode" said by voice is kept too."""
+
+    def __init__(self, settings: Settings, path: Path):
+        self.settings, self.path = settings, path
+
+    def get(self, agent: str, key: str) -> "str | None":
+        return self.settings.get(agent, key)
+
+    def set(self, agent: str, key: str, value: str) -> None:
+        self.settings.set(agent, key, value)
+        self.settings.save(self.path)
+
+    def values_of(self, agent: str) -> dict:
+        return self.settings.values_of(agent)
+
 
 PAGE_JSON = re.compile(r'<script[^>]*id="lipa-page"[^>]*>(.*?)</script>', re.S)
 try:
@@ -47,7 +77,6 @@ HOME = "_"  # /ws/_ : the call from the app's home screen
 NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
 OPENS = {"lipa": "https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent",
          "source": "https://github.com/VoiceSmith/lipa-desk"}  # What the app's links open in the browser
-BUTTONS = ("previous", "pause", "resume", "next", "mute", "unmute", "close")  # The home screen's player buttons
 
 
 def greeting_of(page_html: str) -> str:
@@ -68,9 +97,9 @@ class Loading:
 
     async def load(self, ear: Ear, mouth: Mouth) -> None:
         try:
-            self.step = "Getting the ears ready"
+            self.step = "Learning to listen"
             await asyncio.to_thread(ear.load)
-            self.step = "Getting the mouth ready"
+            self.step = "Finding its voice"
             await asyncio.to_thread(mouth.load)
             self.ready, self.step, self.first_time = True, "", False
             if self.marker:
@@ -82,15 +111,32 @@ class Loading:
 
 
 def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | None" = None, brain_for=None,
-             loading: "Loading | None" = None, desktop: "Desktop | None" = None, brains: "dict | None" = None) -> web.Application:
+             loading: "Loading | None" = None, brains: "dict | None" = None,
+             agents: "list | None" = None, in_app: bool = False) -> web.Application:
     brains = brains or {}  # The brains this computer can run (brain/make_brains), by their Settings name
+    # Every agent in src/agents: in its own process (crew.Remote), or a lipa_core.Agent here (tests, run on its own)
+    agents = [a if isinstance(a, (crew.Remote, crew.Local)) else
+              crew.Local(a, on=lambda a=a: a.skills.name not in settings.off) for a in agents or []]
+    system = {a.skills.name for a in agents if a.skills.kind == "system"}
     greetings: dict[str, str] = {}
     loading = loading or Loading(ready=True)
+    async def no_framing(request: web.Request, response: web.StreamResponse):
+        """Only agents' pages may be shown in a frame. An agent's page is sandboxed by its own header (agent_file); this keeps
+        it from navigating itself to the app's home, or a lipa page, and acting as the app from inside the frame."""
+        if not request.path.startswith("/lipa-speech/agents/"):
+            response.headers.setdefault("X-Frame-Options", "DENY")
+
     app = web.Application()
+    app.on_response_prepare.append(no_framing)  # Before any response is sent, streamed lipa pages too
 
     async def session(app):
         app[HTTP] = aiohttp.ClientSession(auto_decompress=True)
+        remote = [a for a in agents if isinstance(a, crew.Remote)]
+        for a in remote:
+            await a.start()
         yield
+        for a in remote:
+            await a.stop()
         await app[HTTP].close()
 
     def same_page(request: web.Request) -> bool:
@@ -136,13 +182,87 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
                 "brain": brain(),
                 "connected": connected}
 
+    def listed() -> list:
+        """Settings › Agents: system agents first, then user agents, each with its switch."""
+        rows = [{"name": a.skills.name, "title": a.skills.title, "icon": a.skills.icon, "kind": a.skills.kind,
+                 "description": a.skills.description, "on": a.skills.kind == "system" or a.skills.name not in settings.off,
+                 **({"icon_url": f"/lipa-speech/agents/{a.skills.name}/icon.svg"} if a.page("icon.svg") else {}),
+                 "widget": bool(a.page("widget.html")), "settings_page": bool(a.page("settings.html")),
+                 "settings": a.settings(), "status": a.status(), "state": a.state}
+                for a in agents]
+        return sorted(rows, key=lambda r: (r["kind"] != "system", r["title"].lower()))
+
+    def agent_named(request: web.Request):
+        agent = next((a for a in agents if a.skills.name == request.match_info["name"]), None)
+        if not agent:
+            raise web.HTTPNotFound()
+        return agent
+
+    async def agent_file(request: web.Request):
+        """One of an agent's own files (lipa_core PAGES), from its folder: no other file can be asked for. Its pages may run
+        their own script and styles, but load nothing, go online, or be anything but a sandboxed frame."""
+        path = agent_named(request).page(request.match_info["file"])
+        if not path:
+            raise web.HTTPNotFound()
+        kinds = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml"}
+        headers = {"Content-Type": kinds[path.suffix], "Cache-Control": "no-cache"}
+        if path.suffix != ".html":
+            return web.FileResponse(path, headers=headers)
+        # Its page gets lipa.js and lipa.css written into it, so it needs no other file: it loads nothing, from anywhere
+        page = path.read_text(encoding="utf-8")
+        page = page.replace(KIT_TAGS["lipa.css"], f"<style>{(KIT / 'lipa.css').read_text(encoding='utf-8')}</style>")
+        page = page.replace(KIT_TAGS["lipa.js"], f"<script>{(KIT / 'lipa.js').read_text(encoding='utf-8')}</script>")
+        home = f"http://{request.headers.get('Host', '')}"  # Not 'self': a sandboxed page has no origin of its own to match
+        headers["Content-Security-Policy"] = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
+                                              "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; "
+                                              f"frame-ancestors {home}; sandbox allow-scripts")
+        return web.Response(text=page, headers=headers)
+
+    async def kit(request: web.Request):
+        kinds = {"lipa.js": "text/javascript; charset=utf-8", "lipa.css": "text/css; charset=utf-8"}
+        name = request.match_info["file"]
+        if name not in kinds:
+            raise web.HTTPNotFound()
+        return web.FileResponse(KIT / name, headers={"Content-Type": kinds[name], "Cache-Control": "no-cache"})
+
+    async def routed(text: str) -> "tuple[str | None, str]":
+        """A sentence heard in a call, broadcast to the agents (crew.route); the brain chosen in Settings settles the maybes."""
+        return await crew.route(text, agents, brains.get(settings.brain, brains.get("rules")))
+
+    async def agent_do(request: web.Request):
+        """A button in an agent's widget: one of its tools, through the same checks as a voice command."""
+        if not same_page(request):
+            return web.json_response({"error": "Only this app can do that."}, status=403)
+        agent = agent_named(request)
+        if agent.skills.kind != "system" and agent.skills.name in settings.off:
+            return web.json_response({"error": f"{agent.skills.title} is off."}, status=400)
+        body = await request.json()
+        action = Action(str(body.get("tool", "")), str(body.get("target", "")), str(body.get("style", "")))
+        said = await agent.do(action)  # Checked against its SKILL.md; a failure comes back as what to say
+        if said is None:
+            return web.json_response({"error": "That isn't one of its tools."}, status=400)
+        return web.json_response({"said": said, **described()})
+
+    async def agent_setting(request: web.Request):
+        """Its settings page: one of its settings, checked by the agent, then saved."""
+        if not same_page(request):
+            return web.json_response({"error": "Only this app can change its settings."}, status=403)
+        agent = agent_named(request)
+        body = await request.json()
+        try:
+            await agent.set_setting(str(body.get("key", "")), str(body.get("value", "")))
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        if settings_path:
+            settings.save(settings_path)
+        return web.json_response(described())
+
     def described() -> dict:
-        return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "commands": settings.commands, "brain": settings.brain, "plays": settings.plays,
-                "play_in": settings.play_in, "agent": settings.agent, "talks": talks[0],
+        return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "brain": settings.brain, "off": settings.off, "agents": listed(),
+                "in_app": in_app, "agent": settings.agent, "talks": talks[0],
                 "start_at_login": settings.start_at_login,
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
-                "parts": parts(),
-                "player": {"in_app": False, "playing": False, "title": "", "muted": False, **(desktop.status() if desktop else {})}}
+                "parts": parts()}
 
     async def get_settings(request: web.Request):
         return web.json_response(described())
@@ -154,6 +274,8 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             changes = await request.json()
             if "brain" in changes and changes["brain"] not in brains and changes["brain"] != "rules":
                 raise ValueError("Qwen runs on Macs with Apple Silicon for now.")
+            if isinstance(changes.get("off"), list) and system & set(changes["off"]):
+                raise ValueError("System agents are part of lipa desk and stay on.")
             settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
@@ -162,15 +284,6 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # The desktop app turns it on or off
         if settings_path:
             settings.save(settings_path)
-        return web.json_response(described())
-
-    async def player_control(request: web.Request):
-        """The home screen's player buttons: previous, pause, resume, next, mute, unmute."""
-        if not same_page(request):
-            return web.json_response({"error": "Only this app can do that."}, status=403)
-        name = (await request.json()).get("do")
-        if not desktop or not desktop.app_player or name not in BUTTONS or not desktop.app_player.control(name):
-            return web.json_response({"error": "Nothing to control."}, status=400)
         return web.json_response(described())
 
     def own_computer(request: web.Request) -> bool:
@@ -270,14 +383,14 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
             slug = settings.slug
             if not slug:
-                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, desktop).run()
+                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, routed).run()
                 return ws
         site = settings.site
         if (site, slug) not in greetings:
             async with request.app[HTTP].get(f"{site}/{slug}") as r:
                 greetings[site, slug] = greeting_of(await r.text())
         brain = brain_for(slug) if brain_for else LipaChat(site, slug, request.app[HTTP])
-        await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, desktop).run()
+        await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, routed).run()
         return ws
 
     async def passthrough(request: web.Request):
@@ -296,8 +409,9 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     app.cleanup_ctx.append(session)
     app.add_routes([web.get("/", home), web.get("/lipa-speech/settings", get_settings), web.post("/lipa-speech/settings", save_settings),
-                    web.post("/lipa-speech/player", player_control),
-                    web.post("/lipa-speech/open-lipa", open_lipa),
+                    web.post("/lipa-speech/open-lipa", open_lipa), web.get("/lipa-speech/agents/{name}/{file}", agent_file),
+                    web.post("/lipa-speech/agents/{name}/do", agent_do), web.post("/lipa-speech/agents/{name}/settings", agent_setting),
+                    web.get("/lipa-speech/kit/{file}", kit),
                     web.post("/lipa-speech/hear", api_hear), web.post("/lipa-speech/speak", api_speak),
                     web.get("/lipa-speech/status", status), web.post("/lipa-speech/connect", connect),
                     web.options("/lipa-speech/connect", connect_preflight), web.post("/lipa-speech/talk", talk_now),
@@ -305,16 +419,15 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     return app
 
 
-def listen_to_app(player) -> None:
+def listen_to_app(tell) -> None:
     """Started by the desktop app: it tells us when its player window closes, and we stop when it goes away (its pipe to us
-    closes), even if it was killed."""
-    import sys
+    closes), even if it was killed. Our agents' stdin closes with us, so they stop too."""
     import threading
 
     def watch():
         for line in sys.stdin:
             if line.strip() == "player-closed":
-                player.closed()
+                tell("player-closed")
         os._exit(0)
 
     threading.Thread(target=watch, daemon=True).start()
@@ -334,12 +447,13 @@ def free_port(host: str, first: int, tries: int = 4) -> "int | None":
 
 
 def main() -> None:
-    from agents import youtube  # The app's agents, wired in here: the core above knows none of them
+    import agents as found_agents  # The app's agents folder: the core above knows none of them; each runs in its own process
+
+    if "--agent" in sys.argv:  # The packaged engine, started again to run one agent (crew.Remote)
+        from lipa_core.runner import main as run_agent
+        return run_agent(sys.argv[sys.argv.index("--agent") + 1])
 
     in_app = bool(os.environ.get("LIPA_EXIT_WITH_STDIN"))  # Started by the desktop app
-    player = youtube.AppPlayer() if in_app else None
-    if in_app:
-        listen_to_app(player)
     cache = Path(os.environ.get("SPEECH_CACHE", Path.home() / ".lipa-speech"))
     path = cache / "settings.json"
     settings = Settings.load(path, site=os.environ.get("LIPA_SITE", ""), slug=os.environ.get("LIPA_SLUG", ""),
@@ -354,19 +468,24 @@ def main() -> None:
     print(f"LIPA_AUTOSTART={settings.start_at_login}", flush=True)  # And starts with the computer, or not
     ear, mouth, loading = make_ear(cache), make_mouth(cache), Loading(cache=cache)
     holder: dict = {}
+    store = Saved(settings, path)
+    agents = [crew.Remote(folder, module, store, on=lambda name=folder.name: name not in settings.off, in_app=in_app,
+                          tell_app=lambda line: print(line, flush=True))
+              for folder, module in crew.found(Path(found_agents.__file__).parent)]
+    def tell(name):  # The app's player window closing, told to every agent (from the thread reading the app's pipe)
+        loop = holder.get("loop")
+        if loop:
+            loop.call_soon_threadsafe(lambda: [a.event(name) for a in agents])
 
-    def choose(key, value):  # Said by voice ("lyrics mode", "player mode"): kept in Settings too
-        settings.update({key: value})
-        settings.save(path)
-
-    brains = make_brains(cache / "models", [youtube.SKILLS])  # Settings' Brain: simple rules, or Qwen where it runs
-    desktop = youtube.YouTube(mode=lambda: settings.commands, http=lambda: holder["app"][HTTP], brain=lambda: brains.get(settings.brain, brains["rules"]),
-                      player=player, plays=lambda: settings.plays, set_plays=lambda style: choose("plays", style),
-                      in_app=lambda: settings.play_in == "app", set_in_app=lambda on: choose("play_in", "app" if on else "browser"))
-    app = make_app(ear, mouth, settings, path, loading=loading, desktop=desktop, brains=brains)
+    if in_app:
+        listen_to_app(tell)
+    brains = make_brains(cache / "models", [a.skills for a in agents])  # Settings' Brain: simple rules, or Qwen where it runs
+    app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app)
     holder["app"] = app
 
     async def load_later(app):
+        holder["loop"] = asyncio.get_running_loop()
+
         async def ready():
             await loading.load(ear, mouth)
             await brains.get(settings.brain, brains["rules"]).prepare()  # A model chosen before gets ready too

@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The YouTube agent's card on lipa desk's main screen, while something plays in the app's player. Its buttons are its
+     control tool, the same as saying "pause" or "next". Open Settings › Agents › YouTube › Preview to see it with sample states. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+<style>
+  .now { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .now small { color: var(--muted); }
+  .now b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+  .controls { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
+  .controls button { width: 52px; height: 44px; padding: 0; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="now"><small>Now playing</small><b id="title"></b></div>
+  <div class="controls">
+    <button data-do="previous" title="Previous" aria-label="Previous">⏮</button>
+    <button id="play" title="Pause" aria-label="Pause">⏸</button>
+    <button data-do="next" title="Next" aria-label="Next">⏭</button>
+    <button id="mute" title="Mute" aria-label="Mute">🔇</button>
+    <button data-do="close" title="Close YouTube" aria-label="Close YouTube">✕</button>
+  </div>
+</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  let now = {};
+  const $ = (id) => document.getElementById(id);
+  lipa.status((s) => {
+    now = s;
+    $('title').textContent = s.title || '';
+    $('play').textContent = s.playing ? '⏸' : '▶';
+    $('play').title = $('play').ariaLabel = s.playing ? 'Pause' : 'Play';
+    $('mute').classList.toggle('on', !!s.muted);
+    $('mute').textContent = s.muted ? '🔈' : '🔇';
+    $('mute').title = $('mute').ariaLabel = s.muted ? 'Unmute' : 'Mute';
+  });
+  document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => lipa.do('control', b.dataset.do); });
+  $('play').onclick = () => lipa.do('control', now.playing ? 'pause' : 'resume');
+  $('mute').onclick = () => lipa.do('control', now.muted ? 'unmute' : 'mute');
+</script>
+</body>
+</html>

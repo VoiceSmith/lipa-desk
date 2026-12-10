@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The YouTube agent's settings page, in Settings › Agents › YouTube. Its settings are declared in ../tools.py (SETTINGS):
+     lipa desk checks every change against them and keeps it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">
+</head>
+<body>
+<div id="playInRow" hidden>
+  <label for="play_in">Play in</label>
+  <select id="play_in"><option value="browser">My browser</option><option value="app">This app (pause, next, mute by voice)</option></select>
+</div>
+<label for="plays">YouTube plays</label>
+<select id="plays">
+  <option value="music">Music: video songs</option>
+  <option value="lyrics">Lyrics: songs with their lyrics</option>
+  <option value="video">Videos: anything you ask for</option>
+</select>
+<div class="hint">While music plays in this app, start with “Lipa, …” to ask your agent.</div>
+<script src="/lipa-speech/kit/lipa.js"></script>
+<script>
+  const fields = ['play_in', 'plays'].map((id) => document.getElementById(id));
+  lipa.settings.on((s) => fields.forEach((f) => { if (document.activeElement !== f) f.value = s[f.id]; }));
+  lipa.status((s) => { document.getElementById('playInRow').hidden = !s.in_app; });  // The app's own player: only in the desktop app
+  fields.forEach((f) => { f.onchange = () => { lipa.settings.set(f.id, f.value); f.blur(); }; });
+</script>
+</body>
+</html>

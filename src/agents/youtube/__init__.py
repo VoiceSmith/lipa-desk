@@ -5,6 +5,7 @@ It uses lipa_speech (the core: ears, mouth, brain) and adds:
   rules.py   the Simple rules' fast path: patterns for the same tools
   tools.py   does each tool and says what it did (YouTube)
   player.py  where it plays: the browser, or the app's player window
+  ui/        its screen: widget.html (its card on the Talk screen), settings.html, preview.json (sample states), icon.svg
 
 Anything that isn't a YouTube command goes to the lipa agent, if one is connected ("Can you open on Sunday?" is a question).
 """

@@ -1,0 +1,40 @@
+"""The clock agent's tools: the time, the date and the day, from this computer's clock."""
+from datetime import datetime
+from pathlib import Path
+
+from lipa_core import Agent
+
+from .rules import understand
+
+
+class Clock(Agent):
+    SKILL = Path(__file__).with_name("SKILL.md")
+    RULES = understand
+    SETTINGS = {"hours": ("12", "24")}  # "3:05 PM" or "15:05"
+
+    def __init__(self, now: "callable" = datetime.now, **kwargs):
+        super().__init__(**kwargs)
+        self.now = now  # The computer's clock; the tests give their own
+
+    # The tools, as SKILL.md lists them
+
+    async def time(self) -> str:
+        return f"It's {self.spoken(self.now())}."
+
+    async def date(self) -> str:
+        now = self.now()
+        return f"It's {now:%A}, {now:%B} {now.day}, {now.year}."
+
+    async def day(self) -> str:
+        return f"It's {self.now():%A}."
+
+    # Its own
+
+    def spoken(self, now: datetime) -> str:
+        if self.setting("hours") == "24":
+            return f"{now.hour}:{now.minute:02d}"
+        hour, half = now.hour % 12 or 12, "AM" if now.hour < 12 else "PM"
+        return f"{hour} {half}" if now.minute == 0 else f"{hour}:{now.minute:02d} {half}"
+
+
+SKILLS = Clock.skills

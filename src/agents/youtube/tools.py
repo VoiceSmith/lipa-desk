@@ -33,14 +33,13 @@ IN_BROWSER = "That's playing in your browser, where I can't control it. Say “p
 class YouTube(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")
     RULES = understand
+    SETTINGS = {"plays": ("video", "music", "lyrics"),  # What YouTube plays: anything as asked, songs' official videos, lyrics videos
+                "play_in": ("browser", "app")}          # Where: the browser, or the desktop app's own player (pause, next by voice)
 
-    def __init__(self, mode: "callable", http: "callable", brain: "callable" = None, player=None, open_url=webbrowser.open,
-                 plays: "callable" = lambda: "video", set_plays: "callable" = lambda style: None,
-                 in_app: "callable" = lambda: True, set_in_app: "callable" = lambda on: None, network: "tuple[str, ...]" = ()):
-        super().__init__(http=http, brain=brain, enabled=lambda: mode() != "off", network=network)  # mode: Settings' YouTube by voice
+    def __init__(self, http: "callable" = None, brain: "callable" = None, player=None, open_url=webbrowser.open,
+                 enabled: "callable" = lambda: True, network: "tuple[str, ...]" = (), settings=None):
+        super().__init__(http=http, brain=brain, enabled=enabled, network=network, settings=settings)  # enabled: its switch
         self.app_player, self.browser = player, BrowserPlayer(open_url)  # app_player: only in the desktop app
-        self.plays, self.set_plays = plays, set_plays  # What YouTube plays (video, music, lyrics), from Settings; "lyrics mode" changes it there
-        self.in_app, self.set_in_app = in_app, set_in_app  # Player mode, the same way
 
     @property
     def player(self):
@@ -58,29 +57,44 @@ class YouTube(Agent):
 
     # Overrides of the core defaults
 
-    def listen(self, text: str) -> "tuple[str, str | None]":
-        """While music plays the microphone hears the song too: only player commands count, and other words only after "Lipa"."""
+    @classmethod
+    def start(cls, host) -> "YouTube":
+        """In its own process: the app's player window when inside the desktop app (its orders go through lipa desk)."""
+        from .player import AppPlayer
+        return cls(http=host.http, settings=host.store, player=AppPlayer(emit=host.tell_app) if host.in_app else None)
+
+    def listen(self, text: str) -> "tuple[str, Action | str | None]":
+        """While music plays the microphone hears the song too: only player commands count, and other words only after "Lipa".
+        It holds the mic then (""), so the song's words reach nobody."""
         if not self.music_on():
             return text, None
         woke = WAKE.match(text)
         if woke:
             return text[woke.end():], None
         if STOP.match(clean(text)):  # "Stop": the music, while it plays
-            return text, SAID["pause"] if self.app_player.control("pause") else ""
+            return text, Action("control", "pause")
         if understand(text):  # "play <another song>" still works
             return text, None
         name = control_of(text.lower(), anywhere=True)  # Otherwise only a control, even among lyrics: "okay close the song"
-        return text, SAID[name] if name and self.app_player.control(name) else ""
+        return text, Action("control", name) if name else ""
+
+    def event(self, name: str) -> None:
+        if name == "player-closed" and self.app_player:
+            self.app_player.closed()
 
     def failed(self, action: Action) -> str:
         return "Sorry, I couldn't open YouTube."
 
     def status(self) -> dict:
+        """For its widget: shown while something plays in the app's player."""
         p = self.app_player
-        return {"in_app": bool(p and p.in_app), "playing": bool(p and p.playing), "title": p.title if p else "",
-                "muted": bool(p and p.muted)}
+        return {"visible": bool(p and p.title), "in_app": bool(p and p.in_app), "playing": bool(p and p.playing),
+                "title": p.title if p else "", "muted": bool(p and p.muted)}
 
     # Its own
+
+    def in_app(self) -> bool:
+        return self.setting("play_in") == "app"
 
     def show(self, url: str, title: str) -> None:
         """Opens a page where songs play now, if it is one of its sites."""
@@ -93,7 +107,7 @@ class YouTube(Agent):
         return "Opening YouTube."
 
     async def play(self, target: str, style: str = "") -> str:
-        style = style or self.plays()
+        style = style or self.setting("plays")
         self.show(await self.first_video(target, style), target)
         return f"Playing {target}" + (" with lyrics." if style == "lyrics" else ".")
 
@@ -113,13 +127,13 @@ class YouTube(Agent):
             if not self.app_player:
                 return NEEDS_APP
             on = target == "app"
-            self.set_in_app(on)
+            self.set_setting("play_in", target)
             if on:
                 return "Player mode on. Songs play here, and you can say pause, next or mute."
             if self.app_player.playing:
                 self.app_player.control("pause")
             return "Songs open in your browser now."
-        self.set_plays(target)
+        self.set_setting("plays", target)
         song = self.player.title if self.player.playing and self.player.title not in ("", "YouTube") else ""
         if song:  # Switch what is playing to that version
             self.show(await self.first_video(song, target), song)

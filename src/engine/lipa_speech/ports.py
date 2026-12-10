@@ -31,7 +31,8 @@ class Brain(Protocol):
     async def prepare(self) -> bool:
         """Gets ready (downloads and loads a model the first time); True once ready."""
 
-    async def understand(self, text: str) -> "Action | None": ...
+    async def understand(self, text: str, skills: "list | None" = None) -> "Action | None":
+        """What was said, as one of the agents' tools; skills: only these agents' (default all it was taught)."""
 
 
 class Chat(Protocol):
