@@ -394,8 +394,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
             slug = settings.slug
             if not slug:
-                can = lambda: [a.skills.title for a in agents if a.skills.kind == "system" or a.on()]
-                await Call(ws, ear, mouth, NoAgent(can), NO_PAGE_HELLO, settings.voice, routed).run()
+                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, routed).run()
                 return ws
         site = settings.site
         if (site, slug) not in greetings:

@@ -50,11 +50,14 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-**Installers are coming soon.** Until the first release is published, run lipa desk from source ([Develop](#develop)).
-Latest source: **0.2.17**.
+| | |
+|---|---|
+| **[⬇ Download for Mac](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg)** | Apple Silicon (M1 or newer) · or one line in Terminal ([below](#mac)) |
+| **[⬇ Download for Windows](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe)** | Windows 10 or 11 |
+| **[⬇ Download for Linux](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage)** | AppImage |
 
-Once it's out, the installers for Mac (Apple Silicon), Windows 10 or 11 and Linux will be on the
-[releases page](https://github.com/lipalive/lipa-desk/releases/latest).
+Always the newest version. Every release, with its notes: [releases page](https://github.com/lipalive/lipa-desk/releases).
+The app isn't signed yet, so the first time it opens needs one extra step ([below](#install)).
 
 ## Install
 
@@ -68,10 +71,10 @@ Two ways, the same app.
 curl -fsSL https://raw.githubusercontent.com/lipalive/lipa-desk/main/install.sh | sh
 ```
 
-It downloads the latest `.dmg`, puts the app in Applications and opens it. (Until a release is published it says so.)
+It downloads the latest `.dmg`, puts the app in Applications and opens it.
 
 **Option B: the .dmg**
-1. Download the `.dmg` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest),
+1. [Download the .dmg](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg),
    open it, and drag the app into **Applications**.
 2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
    Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
@@ -81,13 +84,13 @@ Either way, allow the microphone when the app asks.
 
 ### Windows
 
-1. Download and run the setup `.exe` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest).
+1. [Download the setup .exe](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe) and run it.
 2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
 
 ### Linux
 
-- Download the `.AppImage` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest), make it
-  runnable (`chmod +x` on it), then run it.
+- [Download the .AppImage](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage), make it runnable (`chmod +x lipa-desk-linux.AppImage`),
+  then run it.
 
 ### Update or remove
 

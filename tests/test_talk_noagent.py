@@ -4,9 +4,9 @@ import unittest
 from lipa_speech.talk.chat import NoAgent
 
 
-def reply(text, can=("Tell the time, the date and the day", "Play songs and videos on YouTube", "Weather and news")):
+def reply(text):
     async def run():
-        return "".join([p async for p in NoAgent(lambda: list(can)).reply([{"role": "user", "text": text}])])
+        return "".join([p async for p in NoAgent().reply([{"role": "user", "text": text}])])
     return asyncio.run(run())
 
 
@@ -17,11 +17,9 @@ class NoAgentTests(unittest.TestCase):
         self.assertEqual(reply("Hello there"), "Hi! What can I do for you?")
         self.assertEqual(reply("That's all, thanks"), "Bye! Talk soon.")
 
-    def test_anything_else_says_what_it_can_do(self):
-        self.assertEqual(reply("What is the meaning of life?"),
-                         "Here's what I can do: tell the time, the date and the day; play songs and videos on YouTube; weather and news. "
-                         "Connect your lipa page in Settings to ask anything else.")
-        self.assertEqual(reply("Who are you?", can=()), "Connect your lipa page in Settings to ask anything else.")
+    def test_anything_else_is_not_sure(self):
+        for said in ["Nothing. Oh my God.", "What is the meaning of life?"]:
+            self.assertEqual(reply(said), "Sorry, I'm not sure what that is. What can I do for you?", said)
 
 
 if __name__ == "__main__":

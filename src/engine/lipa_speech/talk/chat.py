@@ -1,6 +1,6 @@
 """A connected lipa agent: its public text chat on lipa.live (POST /api/chat/{slug}), streamed."""
 import re
-from typing import AsyncIterator, Callable
+from typing import AsyncIterator
 
 import aiohttp
 
@@ -25,10 +25,7 @@ BYE = re.compile(r"\b(?:bye|goodbye|good night|see you|that's all|that is all|no
 
 class NoAgent:
     """The app's own Tap to talk before a lipa page is set: the agents still work; this answers the rest, kindly: thanks,
-    hello and bye, and otherwise what it can do. can: the titles of the agents that are on."""
-
-    def __init__(self, can: "Callable[[], list[str]]" = lambda: []):
-        self.can = can
+    hello and bye, and otherwise that it isn't sure. Short, so it is always heard whole."""
 
     async def reply(self, messages: "list[dict]") -> AsyncIterator[str]:
         said = messages[-1]["text"] if messages else ""
@@ -39,6 +36,4 @@ class NoAgent:
         elif HELLO.search(said):
             yield "Hi! What can I do for you?"
         else:
-            can = [t[0].lower() + t[1:] for t in self.can()]
-            listed = f"Here's what I can do: {'; '.join(can)}. " if can else ""
-            yield f"{listed}Connect your lipa page in Settings to ask anything else."
+            yield "Sorry, I'm not sure what that is. What can I do for you?"

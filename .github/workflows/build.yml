@@ -1,15 +1,44 @@
-# Builds the desktop app for Mac (Apple Silicon), Windows and Linux. A tag like v0.2.0 makes a draft release with the installers.
+# Builds the desktop app for Mac (Apple Silicon), Windows and Linux.
+# A merge to main releases it: when main's version (src/app/src-tauri/tauri.conf.json) has no release yet, this tags it
+# v<version> and publishes a release with the installers, plus copies with fixed names so the README's download buttons
+# (releases/latest/download/lipa-desk-mac.dmg ...) always give the newest. All or nothing: if one system fails, no release.
+# Run by hand (Actions > build > Run workflow) it only builds, to try it; the installers are kept as the run's artifacts.
 name: build
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write   # tauri-action creates the draft release and uploads the installers
+  contents: write   # To tag and publish the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json; print(json.load(open('src/app/src-tauri/tauri.conf.json'))['version'])")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = push ] && ! gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"; echo "Releasing v$V"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"; echo "No release: v$V is already out, or this is a trial run"
+          fi
+
   test:
+    needs: version
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -21,9 +50,11 @@ jobs:
   app:
     needs: test
     strategy:
-      fail-fast: false
       matrix:
-        os: [macos-15, windows-latest, ubuntu-22.04]   # macos-15: Apple Silicon
+        include:
+          - { os: macos-15, name: mac }          # Apple Silicon
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-22.04, name: linux }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -40,11 +71,38 @@ jobs:
       - name: Icons
         working-directory: src/app
         run: npm install && npx tauri icon icon.png
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: The app
+        working-directory: src/app
+        run: npx tauri build
+      - name: The installers, and copies with fixed names
+        shell: bash
+        run: |
+          B=src/app/src-tauri/target/release/bundle; mkdir out
+          cp "$B"/dmg/*.dmg "$B"/nsis/*.exe "$B"/msi/*.msi "$B"/appimage/*.AppImage "$B"/deb/*.deb out/ 2>/dev/null || true
+          case "${{ matrix.name }}" in
+            mac)     cp "$B"/dmg/*.dmg out/lipa-desk-mac.dmg ;;
+            windows) cp "$B"/nsis/*.exe out/lipa-desk-windows.exe ;;
+            linux)   cp "$B"/appimage/*.AppImage out/lipa-desk-linux.AppImage ;;
+          esac
+          ls -la out
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: src/app
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: lipa desk ${{ github.ref_name }}
-          releaseDraft: true
+          name: installers-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, app]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          ls -la out
+          gh release create "v$V" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "lipa desk $V" --latest \
+            --notes "Download: [Mac (Apple Silicon)](https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/lipa-desk-mac.dmg) · [Windows](https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/lipa-desk-windows.exe) · [Linux](https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/lipa-desk-linux.AppImage). Not signed yet: see the README for opening it the first time."

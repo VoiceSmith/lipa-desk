@@ -19,10 +19,9 @@ trap 'hdiutil detach "$MOUNT" -quiet 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 if [ -z "$DMG" ]; then
   say "Finding the latest lipa desk…"
-  URL="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
-    | grep -o '"browser_download_url": *"[^"]*_aarch64\.dmg"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')" || true
-  [ -n "$URL" ] || fail "no Mac release is published yet. See https://github.com/$REPO/releases"
-  say "Downloading $(basename "$URL")…"
+  URL="https://github.com/$REPO/releases/latest/download/lipa-desk-mac.dmg"  # Every release has it, by this name
+  curl -fsIL "$URL" >/dev/null 2>&1 || fail "no Mac release is published yet. See https://github.com/$REPO/releases"
+  say "Downloading lipa desk…"
   DMG="$WORK/lipa-desk.dmg"
   curl -fL --progress-bar "$URL" -o "$DMG"
 fi
