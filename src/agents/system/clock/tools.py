@@ -1,5 +1,5 @@
 """The clock agent's tools: the time, the date and the day, from this computer's clock."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from lipa_core import Agent
@@ -21,14 +21,20 @@ class Clock(Agent):
     async def time(self) -> str:
         return f"It's {self.spoken(self.now())}."
 
-    async def date(self) -> str:
-        now = self.now()
-        return f"It's {now:%A}, {now:%B} {now.day}, {now.year}."
+    async def date(self, target: str = "") -> str:
+        day, said = self.on(target)
+        return f"{said} {day:%A}, {day:%B} {day.day}, {day.year}."
 
-    async def day(self) -> str:
-        return f"It's {self.now():%A}."
+    async def day(self, target: str = "") -> str:
+        day, said = self.on(target)
+        return f"{said} {day:%A}."
 
     # Its own
+
+    def on(self, target: str) -> "tuple[datetime, str]":
+        """The day asked about, and how to start the answer: "It's", "Tomorrow is", "Yesterday was"."""
+        shift, said = {"tomorrow": (1, "Tomorrow is"), "yesterday": (-1, "Yesterday was")}.get(target, (0, "It's"))
+        return self.now() + timedelta(days=shift), said
 
     def spoken(self, now: datetime) -> str:
         if self.setting("hours") == "24":

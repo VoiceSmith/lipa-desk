@@ -44,6 +44,11 @@ def main() -> None:
     collect += ["win32ctypes"] if sys.platform == "win32" else [] if sys.platform == "darwin" else ["secretstorage", "jeepney"]
     collect += ["mlx", "mlx_whisper", "mlx_lm"] if MAC_ARM else ["faster_whisper", "ctranslate2"]
     flags = [x for name in collect for x in ("--collect-all", name)]
+    # Installed by the libraries above but never loaded by the engine (checked by hearing, speaking and both brains with them
+    # gone): about 0.3 GB the installer doesn't need to carry
+    unused = ["torch", "tensorboard", "pyarrow", "pandas", "datasets", "cv2", "jedi", "IPython", "PIL", "sklearn",
+              "gi"]  # gi: keyring's GNOME backend; Linux uses the Secret Service through secretstorage instead
+    flags += [x for name in unused for x in ("--exclude-module", name)]
     if MAC_ARM:  # mlx's own libraries look for libjaccl two folders up: put a copy where the bundle looks
         mlx = run(py, "-c", "import importlib.util as u; print(u.find_spec('mlx').submodule_search_locations[0])",
                   capture_output=True).strip()
@@ -51,7 +56,6 @@ def main() -> None:
     build = ROOT / "build"
     run(py, "-m", "PyInstaller", "--noconfirm", "--onedir", "--name", "lipa-engine", "--collect-data", "lipa_speech", "--collect-data", "agents", "--collect-data", "lipa_core", "--collect-submodules", "agents", "--collect-submodules", "lipa_core", *flags,
         "--copy-metadata", "lipa-speech", "--add-data", f"{ROOT / 'models' / 'models.json'}{os.pathsep}lipa_speech",
-        "--exclude-module", "torch", "--exclude-module", "tensorboard",
         "--distpath", ROOT / "dist", "--workpath", build, "--specpath", build, ROOT / "packaging" / "entry.py", cwd=ROOT)
 
     out = TAURI / "engine"
@@ -60,8 +64,8 @@ def main() -> None:
         shutil.rmtree(old, ignore_errors=True)
     # Real files, not links: the installer copies links as separate files, which would leave libmlx.dylib in two places
     shutil.copytree(ROOT / "dist" / "lipa-engine", out, symlinks=False)
-    if MAC_ARM:  # mlx finds its GPU kernels next to libmlx.dylib; without them it rebuilds them all on every start
-        shutil.copy2(out / "_internal" / "mlx" / "lib" / "mlx.metallib", out / "_internal" / "mlx.metallib")
+    if MAC_ARM:  # mlx finds its GPU kernels next to libmlx.dylib (the one in _internal); moved, so the 214 MB isn't there twice
+        shutil.move(out / "_internal" / "mlx" / "lib" / "mlx.metallib", out / "_internal" / "mlx.metallib")
     shutil.rmtree(TAURI / "binaries", ignore_errors=True)  # The packed engine of earlier versions
     print(f"Built {out}", flush=True)
 

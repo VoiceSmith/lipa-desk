@@ -4,7 +4,9 @@ checks that keep a brain to it. Markdown declares and teaches; code does, and ev
 SKILL.md (agents/user/youtube/SKILL.md is the example):
   front matter  name, version (1.2.0: the agent's own, raised when it changes), title, icon, kind (system: always on, part of lipa desk; user: can be switched off), description,
                 network (sites), cues (word starts that make it worth asking a model), model (tools a model may name),
-                starts (on, the default, or off: a user agent switched off until you switch it on)
+                starts (on, the default, or off: a user agent switched off until you switch it on),
+                questions (yes: it answers questions, like the clock's "What day is tomorrow?", so a model may be asked about
+                them too; no, the default: questions are for the lipa agent, and a model is never asked about them)
   ## Prompt     what a model is told first
   ## Tools      - `play(target, style?: lyrics|video)`: what it does      (target and style, optional with ?, choices with |,
                                                                           ": text" for a long one, a dictated post)
@@ -18,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from .action import Action
+from .words import for_business, is_question
 
 PARAMS = ("target", "style")  # An Action's arguments, in order
 MAX = 80  # Longest argument: a song, a search, not a paragraph
@@ -68,10 +71,18 @@ class Skills:
     intro: str = ""
     version: str = "1.0.0"  # The agent's own version, from its SKILL.md
     starts: str = "on"      # on, or off: switched off until you switch it on (user agents only)
+    questions: bool = False  # It answers questions: a model may be asked about them too (default: they are the lipa agent's)
     prompt: str = field(init=False)
 
     def __post_init__(self):
         self.prompt = self.model_prompt()
+
+    def worth_asking(self, text: str) -> bool:
+        """Should a model be asked about this, for this agent? Only tools it may name, a cue said, and no question for the
+        business (an agent that answers questions: one that isn't about the business)."""
+        if not self.model or not self.cues.search(text) or not is_question(text):
+            return bool(self.model) and bool(self.cues.search(text))
+        return self.questions and not for_business(text)
 
     def allows(self, a: "Action | None", tools: "tuple[str, ...] | None" = None) -> bool:
         """Is it one of this agent's tools (or of those given), with what that tool takes?"""
@@ -213,6 +224,9 @@ def load(path: Path, rules: "Callable[[str], Action | None]") -> Skills:
     if not re.match(r"^\d+\.\d+\.\d+$", version):
         raise ValueError(f"{path}: version is required, like 1.0.0, not {version or 'missing'}")
     starts = front.get("starts", "on")
+    questions = front.get("questions", "no")
+    if questions not in ("yes", "no"):
+        raise ValueError(f"{path}: questions is yes or no, not {questions}")
     if starts not in ("on", "off") or (kind == "system" and starts == "off"):
         raise ValueError(f"{path}: starts is on or off (a system agent is always on), not {starts}")
     skills = Skills(name=front["name"], description=front.get("description", ""), title=front.get("title", front["name"]),
@@ -220,7 +234,7 @@ def load(path: Path, rules: "Callable[[str], Action | None]") -> Skills:
                     cues=cues_of(words(front.get("cues", ""))),
                     tools=tools, model=words(front.get("model", "")), examples=[example_of(x) for x in items("examples")],
                     rules=rules, intro=parts.get("prompt", ""), version=version,
-                    starts=starts)
+                    starts=starts, questions=questions == "yes")
     for e in skills.examples:
         if e.action and not skills.allows(e.action):
             raise ValueError(f'{path}: "{e.said}" → {as_json(e.action)} is not one of its tools as listed')

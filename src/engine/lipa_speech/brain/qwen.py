@@ -6,7 +6,7 @@ Qwen2.5 0.5B Instruct (the default), Gemma 3 270M, or your own from Hugging Face
 It downloads once, when it is chosen in Settings.
 It knows no agent itself: each agent's Skills say when to ask it (cues), what to tell it (prompt) and how to read its answer
 (parse). It is only asked when an agent's cues match, and never about a question for the business (words.is_question),
-so those reach the lipa agent at once.
+so those reach the lipa agent at once; only an agent that answers questions (SKILL.md questions: yes) is asked about one.
 """
 import asyncio
 from pathlib import Path
@@ -14,7 +14,6 @@ from pathlib import Path
 from ..models import fetch, fetch_gguf, known
 from lipa_core import Action, Skills
 from lipa_core.skill import chosen, together
-from lipa_core.words import is_question
 
 
 class Qwen:
@@ -105,10 +104,8 @@ class Qwen:
 
     async def understand(self, text: str, skills: "list[Skills] | None" = None) -> "Action | None":
         """skills: only these agents' (the agent asking); default every one it was taught."""
-        if is_question(text):  # For the lipa agent: a model this small takes "Do you play live music?" for a command
-            return None
         for skill in skills or self.skills:
-            if not skill.model or not skill.cues.search(text):  # Nothing a model may name, or not worth asking
+            if not skill.worth_asking(text):  # Nothing a model may name, no cue, or a question for the lipa agent
                 continue
             if not await self.prepare():
                 return None
@@ -122,9 +119,7 @@ class Qwen:
 
     async def choose(self, text: str, skills: "list[Skills]") -> "tuple[str, Action] | None":
         """The agents that said maybe -> which one, and what it should do: one question to the model for all of them."""
-        if is_question(text):
-            return None
-        skills = [s for s in skills if s.model and s.cues.search(text)]
+        skills = [s for s in skills if s.worth_asking(text)]
         if not skills or not await self.prepare():
             return None
         prompt = skills[0].prompt if len(skills) == 1 else together(skills)  # One agent: its own prompt, as it was taught

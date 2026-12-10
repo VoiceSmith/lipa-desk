@@ -30,7 +30,6 @@ from pathlib import Path
 from typing import Callable, ClassVar, Protocol
 
 from .action import Action, Claim, HOLD, MAYBE, NO, SURE
-from .words import is_question
 from . import skill
 from .skill import Skills
 from .web import Web
@@ -116,7 +115,7 @@ class Agent:
         action = self.skills.rules(text)
         if action and self.skills.allows(action):
             return Claim(SURE, action, text)
-        if self.skills.model and self.skills.cues.search(text) and not is_question(text):
+        if self.skills.worth_asking(text):
             return Claim(MAYBE, text=text)
         return Claim(NO, text=text)
 

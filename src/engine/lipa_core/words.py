@@ -22,3 +22,13 @@ QUESTION = re.compile(r"^(?:do|does|did|is|are|was|were|am|what|what's|which|whe
 
 def is_question(text: str) -> bool:
     return bool(QUESTION.search(clean(text).replace("’", "'")))
+
+
+# Who a question is about: "What time do you open?" is about the business (you, we); "Do you know what day it is?" isn't,
+# once the polite start is taken off. An agent that answers questions is never asked about one for the business.
+ASKING = re.compile(r"^(?:do|can|could|would|will)\s+you\s+(?:please\s+)?(?:know|tell\s+me|check|say|remind\s+me)\b")
+BUSINESS = re.compile(r"\b(?:you|your|yours|we|our|ours|us|y'all)\b")
+
+
+def for_business(text: str) -> bool:
+    return bool(BUSINESS.search(ASKING.sub("", clean(text).replace("’", "'"))))

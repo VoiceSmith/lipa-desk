@@ -28,19 +28,41 @@ class ClockTests(unittest.TestCase):
     def test_the_date_and_day(self):
         for said in ["What's the date today?", "What is today's date?", "What date is it?", "Today's date."]:
             self.assertEqual(answer(said), "It's Tuesday, December 8, 2026.", said)
-        for said in ["What day is it?", "What day is it today?", "Which day is today?", "What's the day today?"]:
+        for said in ["What day is it?", "What day is it today?", "Which day is today?", "What's the day today?", "What day of the week is it?"]:
             self.assertEqual(answer(said), "It's Tuesday.", said)
+
+    def test_tomorrow_and_yesterday(self):
+        for said in ["What day is tomorrow?", "What day will it be tomorrow?", "Which day is tomorrow", "Lipa, what's the day tomorrow?",
+                     "What day is it tomorrow?", "Tomorrow is what day?", "Tomorrow will be which day of the week?"]:
+            self.assertEqual(answer(said), "Tomorrow is Wednesday.", said)
+        self.assertEqual(answer("What day was yesterday?"), "Yesterday was Monday.")
+        self.assertEqual(answer("What's the date tomorrow?"), "Tomorrow is Wednesday, December 9, 2026.")
+        self.assertEqual(answer("What was yesterday's date?"), "Yesterday was Monday, December 7, 2026.")
+        self.assertEqual(answer("Yesterday was what date?"), "Yesterday was Monday, December 7, 2026.")
+        self.assertEqual(answer("Today is which day?"), "It's Tuesday.")
+        self.assertEqual(answer("What day is tomorrow?", datetime(2026, 12, 31, 23, 0)), "Tomorrow is Friday.")  # across a year
 
     def test_questions_for_the_agent_are_left_alone(self):
         for said in ["What time do you open?", "What time do you close on Sunday?", "Is it a good time to book?",
-                     "What day are you closed?", "What's the date of the event?", "Play Time by Hans Zimmer"]:
+                     "What day are you closed?", "What day is the market?", "What day is your tomorrow special?", "What's the date of the event?", "Play Time by Hans Zimmer"]:
             self.assertIsNone(answer(said), said)
 
-    def test_a_system_agent_that_needs_no_internet_and_no_model(self):
-        self.assertEqual((SKILLS.kind, SKILLS.network, SKILLS.model), ("system", (), ()))
-        self.assertIsNone(SKILLS.cues.search("what time is it"))  # Qwen is never asked about it
-        for e in SKILLS.examples:  # Its Simple rules match every example in its SKILL.md
-            self.assertEqual(SKILLS.rules(e.said), e.action, e.said)
+    def test_a_system_agent_that_needs_no_internet(self):
+        self.assertEqual((SKILLS.kind, SKILLS.network, SKILLS.model), ("system", (), ("time", "date", "day")))
+        for e in SKILLS.examples:  # Its Simple rules match every example in its SKILL.md that isn't the model's
+            if not e.model_only:
+                self.assertEqual(SKILLS.rules(e.said), e.action, e.said)
+
+    def test_a_model_may_be_asked_its_questions_but_not_others(self):
+        self.assertTrue(SKILLS.questions)
+        self.assertTrue(SKILLS.worth_asking("Do you know which weekday it will be tomorrow?"))  # A question, yet worth asking
+        self.assertTrue(SKILLS.worth_asking("Can you tell me what day it is tomorrow?"))  # Polite, still the clock's
+        self.assertFalse(SKILLS.worth_asking("Do you have WiFi?"))  # No cue
+        for said in ["What time do you open?", "Are you open tomorrow?", "What day are you closed?", "When do we meet today?",
+                     "Is your bar open on that day?"]:
+            self.assertFalse(SKILLS.worth_asking(said), said)  # About the business: the lipa agent's, never the model's
+        from agents.user.youtube import SKILLS as YOUTUBE
+        self.assertFalse(YOUTUBE.worth_asking("Do you play live music?"))  # Most agents: a question is the lipa agent's
 
 
 class QuestionTests(unittest.TestCase):
