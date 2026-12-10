@@ -42,7 +42,7 @@ from .settings import Settings
 import lipa_core
 from lipa_core import Action
 from . import crew
-from .brain import make_brains
+from .brain import make_brains, runner_of, runners
 
 KIT = Path(lipa_core.__file__).resolve().parent / "kit"  # lipa.js and lipa.css, for agents' pages
 KIT_TAGS = {"lipa.css": '<link rel="stylesheet" href="/lipa-speech/kit/lipa.css">',  # How a page asks for them; served written in
@@ -160,11 +160,11 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     def brain() -> dict:
         """Settings' Brain: simple rules, or Qwen, which downloads once when chosen and then understands instead."""
-        own = brains.get("own")
-        small = lambda key: {**models.described(key, getattr(ear, "models", None)),
+        own, use = brains.get("own"), runner_of(settings.runner)
+        small = lambda key: {**models.described(key, getattr(ear, "models", None), use or "mlx"),
                              "possible": key in brains,  # Apple Silicon Macs (mlx) for now
                              "state": brains[key].state if key in brains else "off", "error": brains[key].error if key in brains else ""}
-        return {"chosen": settings.brain,
+        return {"chosen": settings.brain, "runner": settings.runner, "using": use, "runners": runners(),
                 "own": {"model": settings.own_model, "name": own.name if own else "", "state": own.state if own else "off",
                         "error": own.error if own else ""},
                 "qwen": small("qwen"), "gemma": small("gemma")}
@@ -278,17 +278,17 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         try:
             changes = await request.json()
             if changes.get("brain") in ("qwen", "gemma", "own") and "qwen" not in brains:
-                raise ValueError("Models run on Macs with Apple Silicon for now.")
-            had = settings.own_model
+                raise ValueError("Models can't run on this computer: llama.cpp is missing.")
+            had = (settings.own_model, settings.runner)
             if isinstance(changes.get("off"), list) and system & set(changes["off"]):
                 raise ValueError("System agents are part of lipa desk and stay on.")
             settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
-        if settings.own_model != had and remake:  # Another model: a new brain for it, downloaded when it is used
-            brains.pop("own", None)
-            if settings.own_model:
-                brains["own"] = remake(settings.own_model)
+        if (settings.own_model, settings.runner) != had and remake:  # Another model, or MLX/GGUF: new brains, ready when used
+            for key in [k for k in brains if k != "rules"]:
+                brains.pop(key)
+            brains.update(remake(settings.own_model, settings.runner))
         think()
         for a in agents:  # Switched on or off: each is told, so it keeps watch only while on
             a.switched()
@@ -495,8 +495,8 @@ def main() -> None:
     if in_app:
         listen_to_app(tell)
     skills = [a.skills for a in agents]
-    brains = make_brains(cache / "models", skills, settings.own_model)  # Settings' Brain: rules, Qwen or your own, where they run
-    remake = lambda own: make_brains(cache / "models", skills, own).get("own")
+    brains = make_brains(cache / "models", skills, settings.own_model, settings.runner)  # Settings' Brain, as this computer runs it
+    remake = lambda own, runner: {k: v for k, v in make_brains(cache / "models", skills, own, runner).items() if k != "rules"}
     app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app, remake=remake)
     holder["app"] = app
 
@@ -504,8 +504,7 @@ def main() -> None:
         holder["loop"] = asyncio.get_running_loop()
 
         async def ready():
-            await loading.load(ear, mouth)
-            await brains.get(settings.brain, brains["rules"]).prepare()  # A model chosen before gets ready too
+            await loading.load(ear, mouth)  # Not the brain's model: it loads the first time it's needed (or when chosen)
         task = asyncio.create_task(ready())
         yield
         task.cancel()

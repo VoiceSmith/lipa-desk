@@ -32,12 +32,15 @@ def main() -> None:
     if not folder.exists():
         venv.create(folder, with_pip=True)
     py = folder / ("Scripts/python.exe" if WINDOWS else "bin/python")
-    extra = "mac,smart" if MAC_ARM else "cpu"  # smart: the Qwen brain (mlx-lm), Apple Silicon only
+    extra = "mac,smart" if MAC_ARM else "cpu"  # smart: the small models with MLX or GGUF; cpu: GGUF
+    # llama.cpp's prebuilt wheels (Metal on Apple Silicon, CPU elsewhere), never built from source here
+    wheels = "https://abetlen.github.io/llama-cpp-python/whl/" + ("metal" if MAC_ARM else "cpu")
     shutil.rmtree(ROOT / "build" / "lib", ignore_errors=True)  # setuptools' copy of src: keeps files that were moved or deleted
     run(py, "-m", "pip", "uninstall", "-q", "-y", "lipa-speech")  # So the engine carries only what src has now
-    run(py, "-m", "pip", "install", "-q", "--disable-pip-version-check", f"{ROOT}[{extra}]", "pyinstaller")
+    run(py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--extra-index-url", wheels,
+        "--only-binary", "llama-cpp-python", f"{ROOT}[{extra}]", "pyinstaller")
 
-    collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime"]
+    collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime", "llama_cpp"]
     collect += ["mlx", "mlx_whisper", "mlx_lm"] if MAC_ARM else ["faster_whisper", "ctranslate2"]
     flags = [x for name in collect for x in ("--collect-all", name)]
     if MAC_ARM:  # mlx's own libraries look for libjaccl two folders up: put a copy where the bundle looks

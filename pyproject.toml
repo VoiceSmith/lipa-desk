@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lipa-speech"
-version = "0.2.24"
+version = "0.2.25"
 description = "lipa desk: talk to a lipa agent in English, with Whisper and Kokoro on your computer, plus desktop commands"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -13,8 +13,8 @@ dependencies = ["aiohttp>=3.9", "numpy", "kokoro-onnx>=0.4", "soundfile"]
 
 [project.optional-dependencies]
 mac = ["mlx-whisper"]          # Apple Silicon: Whisper on the GPU
-cpu = ["faster-whisper>=1.1"]  # Any other computer
-smart = ["mlx-lm"]             # Apple Silicon: the tiny model for desktop commands the rules miss
+cpu = ["faster-whisper>=1.1", "llama-cpp-python>=0.3.16"]  # Any other computer: Whisper, and the small models as GGUF
+smart = ["mlx-lm", "llama-cpp-python>=0.3.16"]             # Apple Silicon: the small models, MLX or GGUF (Settings)
 
 [project.scripts]
 lipa-speech = "lipa_speech.server:main"

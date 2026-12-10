@@ -36,6 +36,33 @@ class SmallModelTests(unittest.TestCase):
         self.assertEqual(manifest()["gemma"]["huggingface"], "mlx-community/gemma-3-270m-it-8bit")
 
 
+class RunnerTests(unittest.TestCase):
+    def test_mlx_by_default_or_gguf(self):
+        s = Settings()
+        self.assertEqual(s.runner, "mlx")
+        s.update({"runner": "gguf"})
+        self.assertEqual(s.runner, "gguf")
+        with self.assertRaises(ValueError):
+            s.update({"runner": "cuda"})
+
+    def test_the_runner_used_is_one_this_computer_has(self):
+        from unittest import mock
+        from lipa_speech import brain
+        with mock.patch.object(brain.qwen, "runners", return_value=["gguf"]):
+            self.assertEqual(brain.runner_of("mlx"), "gguf")  # Windows and Linux: GGUF whatever was saved
+        with mock.patch.object(brain.qwen, "runners", return_value=["mlx", "gguf"]):
+            self.assertEqual((brain.runner_of("mlx"), brain.runner_of("gguf")), ("mlx", "gguf"))
+        with mock.patch.object(brain.qwen, "runners", return_value=[]):
+            self.assertIsNone(brain.runner_of("mlx"))
+
+    def test_each_small_model_has_a_gguf_file(self):
+        from lipa_speech.models import described, manifest
+        for key in ("qwen", "gemma"):
+            g = manifest()[key]["gguf"]
+            self.assertTrue(g["file"].endswith(".gguf") and g["huggingface"] and g["size_mb"])
+            self.assertEqual(described(key, None, "gguf")["size_mb"], g["size_mb"])
+
+
 class StartsOffTests(unittest.TestCase):
     def test_an_agent_that_starts_off_is_switched_off_once(self):
         s = Settings()

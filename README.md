@@ -9,7 +9,9 @@ machine. Connect your [lipa](https://lipa.live) page, and everything else goes t
 Most of what we ask a computer every day is small: play a song, tell the time, pause the music, open a page. That shouldn't
 need a subscription or a giant model in the cloud. lipa desk is a voice agent that lives on your computer:
 
-- **Small on purpose.** Simple rules and a tiny model (Qwen2.5 0.5B) run on your own machine: instant, private, free.
+- **Small on purpose.** Simple rules and a tiny model (Qwen2.5 0.5B or Gemma 3 270M) run on your own machine: instant,
+  private, free. On Windows and Linux the models run with llama.cpp (GGUF); on a Mac with Apple's MLX, or GGUF if you choose
+  it in Settings › Brain.
 - **Everyday first.** It does the frequent, simple things itself.
 - **Grows with agents.** Every skill is an agent: add one, switch it off, or write your own.
 
@@ -185,7 +187,7 @@ neither this repository nor the installers carry them.
 Engine only, in a browser:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the Qwen brain
+python3 -m venv .venv && .venv/bin/pip install -e '.[mac]'   # '.[cpu]' on Windows, Linux and Intel Macs; add ,smart for the model brain (MLX and GGUF); add --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu (metal on a Mac) for llama.cpp's prebuilt wheels
 .venv/bin/lipa-speech                                        # then open http://127.0.0.1:8045
 PYTHONPATH=src/engine:src:tests .venv/bin/python -m unittest discover -s tests
 ```
@@ -199,6 +201,9 @@ npx tauri dev                          # or: npx tauri build  (installers in src
 ```
 
 While developing, the app reads its screen from `src/engine/lipa_speech/ui`, so a change there needs only a reload (⌘R).
+`npx tauri dev` also runs the engine and the agents straight from `src/`, with the Python that `build_sidecar.py` set up
+(`.build-venv`): a change to them needs only an app restart, not a new build. `LIPA_PACKED=1 npx tauri dev` runs the packed
+engine instead, as the installer has it. Release builds always use the packed engine.
 If an engine is already running on port 8045, the app uses it instead of starting its own.
 Tagging `v*` builds installers for all three systems on GitHub Actions (`.github/workflows/build.yml`) into a draft
 release; publish it, then update the version and links in [Download](#download).
@@ -217,6 +222,7 @@ you may use, study, share and change it, also commercially, as long as what you 
 source. The licence covers the code, not the lipa name or logo ([TRADEMARKS.md](TRADEMARKS.md)).
 
 The models and libraries it uses keep their own licences: Whisper (MIT), Kokoro-82M (Apache-2.0), kokoro-onnx (MIT), mlx / mlx-whisper (MIT),
-faster-whisper (MIT), Qwen2.5 0.5B (Apache-2.0) and Tauri (MIT/Apache-2.0). Kokoro's pronunciation uses espeak-ng
+faster-whisper (MIT), llama.cpp / llama-cpp-python (MIT), Qwen2.5 0.5B (Apache-2.0), Gemma 3 270M (Gemma Terms of Use)
+and Tauri (MIT/Apache-2.0). Kokoro's pronunciation uses espeak-ng
 (GPL-3.0), which the installers include; its source is at https://github.com/espeak-ng/espeak-ng. Every bundled library's
 licence ships inside the installer (THIRD-PARTY-NOTICES.txt).

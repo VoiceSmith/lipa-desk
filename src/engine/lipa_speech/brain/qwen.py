@@ -1,7 +1,9 @@
-"""The Qwen brain's model, for what the rules miss ("put some jazz on", "I want to watch something about volcanoes").
+"""A small model brain, for what the rules miss ("put some jazz on", "I want to watch something about volcanoes").
 
-Qwen2.5 0.5B Instruct (about 0.3 GB, Apache-2.0), on Apple Silicon through mlx-lm (the [smart] extra). It downloads once,
-when it is chosen in Settings.
+Qwen2.5 0.5B Instruct (the default), Gemma 3 270M, or your own from Hugging Face. Two ways to run it (runner):
+  mlx   Apple's MLX, on Apple Silicon (mlx-lm, the [smart] extra): fastest on a Mac
+  gguf  llama.cpp (llama-cpp-python): Windows, Linux, and Macs that choose it
+It downloads once, when it is chosen in Settings.
 It knows no agent itself: each agent's Skills say when to ask it (cues), what to tell it (prompt) and how to read its answer
 (parse). It is only asked when an agent's cues match, and never about a question for the business (words.is_question),
 so those reach the lipa agent at once.
@@ -9,7 +11,7 @@ so those reach the lipa agent at once.
 import asyncio
 from pathlib import Path
 
-from ..models import fetch
+from ..models import fetch, fetch_gguf, known
 from lipa_core import Action, Skills
 from lipa_core.skill import chosen, together
 from lipa_core.words import is_question
@@ -20,11 +22,11 @@ class Qwen:
 
     name, MODEL = "Qwen2.5 0.5B", "qwen"  # models/models.json
 
-    def __init__(self, models: Path, skills: "list[Skills]", repo: str = "", key: str = "qwen"):
-        """key: which of models/models.json's small models (qwen, gemma); repo: your own instead, a Hugging Face model id in
-        MLX form (mlx-community/...)."""
+    def __init__(self, models: Path, skills: "list[Skills]", repo: str = "", key: str = "qwen", runner: str = "mlx"):
+        """key: which of models/models.json's small models (qwen, gemma); repo: your own instead, a Hugging Face model id
+        (MLX form for mlx, a repository with a .gguf file for gguf); runner: mlx or gguf."""
         self.models, self.skills, self.model, self.lock = models, skills, None, asyncio.Lock()
-        self.state, self.error, self.repo, self.MODEL = "off", "", repo, key
+        self.state, self.error, self.repo, self.MODEL, self.runner = "off", "", repo, key, runner
         if repo:
             self.name = repo.split("/")[-1]
         elif key != "qwen":
@@ -45,11 +47,38 @@ class Qwen:
             return True
 
     def load(self) -> None:
+        if self.runner == "gguf":
+            from llama_cpp import Llama
+            path = self.own_file() if self.repo else fetch_gguf(self.MODEL, self.models)  # models/models.json: gguf
+            self.model = Llama(model_path=str(path), n_ctx=2048, verbose=False)
+            return
         from mlx_lm import load  # The [smart] extra
         self.model = load(str(self.own_folder() if self.repo else fetch(self.MODEL, self.models)))  # models/models.json
 
+    def own_file(self) -> Path:
+        """Your own model's GGUF file, downloading it the first time: from its repository, the 8-bit file if there is one,
+        else the 4-bit one, else the first .gguf."""
+        same = known(self.repo, gguf=True)
+        if same:  # One of the dropdown's models: its copy, not a second one
+            return fetch_gguf(same, self.models)
+        folder = self.models / "own-gguf" / self.repo.replace("/", "--")
+        done = folder / ".complete"
+        if done.exists():
+            return folder / done.read_text().strip()
+        from huggingface_hub import HfApi, hf_hub_download
+        files = [f for f in HfApi().list_repo_files(self.repo) if f.lower().endswith(".gguf") and "mmproj" not in f.lower()]
+        if not files:
+            raise RuntimeError(f"{self.repo} has no .gguf file: choose a GGUF model, or MLX in Settings")
+        pick = next((f for want in ("q8_0", "q4_k_m", "q4_0") for f in files if want in f.lower()), sorted(files)[0])
+        hf_hub_download(self.repo, pick, local_dir=str(folder))
+        done.write_text(pick)
+        return folder / pick
+
     def own_folder(self) -> Path:
         """Your own model's folder, downloading it from Hugging Face the first time."""
+        same = known(self.repo)
+        if same:  # One of the dropdown's models: its copy, not a second one
+            return fetch(same, self.models)
         folder = self.models / "own" / self.repo.replace("/", "--")
         if not (folder / ".complete").exists():
             from huggingface_hub import snapshot_download  # Comes with mlx-lm
@@ -58,6 +87,9 @@ class Qwen:
         return folder
 
     def ask(self, prompt: str) -> str:
+        if self.runner == "gguf":
+            out = self.model.create_chat_completion(messages=[{"role": "user", "content": prompt}], max_tokens=48, temperature=0)
+            return out["choices"][0]["message"]["content"] or ""
         from mlx_lm import generate
         model, tokenizer = self.model
         prompt = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True, tokenize=False)
@@ -96,9 +128,17 @@ class Qwen:
         return chosen(skills, out)
 
 
+def runners() -> "list[str]":
+    """How models can run on this computer: mlx (Apple Silicon, with mlx-lm) and gguf (with llama.cpp), best first."""
+    found = []
+    for runner, module in (("mlx", "mlx_lm"), ("gguf", "llama_cpp")):
+        try:
+            __import__(module)
+            found.append(runner)
+        except Exception:  # Not installed, or its library doesn't load here
+            pass
+    return found
+
+
 def available() -> bool:
-    try:
-        import mlx_lm  # noqa: F401
-        return True
-    except ImportError:
-        return False
+    return bool(runners())

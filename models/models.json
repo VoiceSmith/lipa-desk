@@ -1,5 +1,5 @@
 {
-  "_about": "Every model lipa desk uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads.",
+  "_about": "Every model lipa desk uses. None is in this repository: each downloads once, from the source below, into the models folder on the computer (~/.lipa-speech/models/<name>). huggingface: a Hugging Face model repository; files: direct downloads. gguf: the same model for llama.cpp (Windows, Linux, and Macs that choose it), one file from a Hugging Face repository.",
   "whisper-mac": {
     "name": "Whisper small",
     "what": "Ears on an Apple Silicon Mac: Whisper small, English, for the GPU (mlx)",
@@ -29,18 +29,28 @@
   },
   "qwen": {
     "name": "Qwen2.5 0.5B",
-    "what": "Optional tiny model for YouTube phrasings the rules miss: Qwen2.5 0.5B Instruct, 4-bit (mlx, Apple Silicon)",
+    "what": "Optional tiny model for what the rules miss: Qwen2.5 0.5B Instruct, 4-bit (MLX on Apple Silicon, or GGUF with llama.cpp)",
     "official": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
     "license": "Apache-2.0",
     "huggingface": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
-    "size_mb": 280
+    "size_mb": 280,
+    "gguf": {
+      "huggingface": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "size_mb": 490
+    }
   },
   "gemma": {
     "name": "Gemma 3 270M",
-    "what": "Optional tiny model, instead of Qwen: Gemma 3 270M Instruct, 8-bit (mlx, Apple Silicon)",
+    "what": "Optional tiny model, instead of Qwen: Gemma 3 270M Instruct, 8-bit (MLX on Apple Silicon, or GGUF with llama.cpp)",
     "official": "https://huggingface.co/google/gemma-3-270m-it",
     "license": "Gemma Terms of Use",
     "huggingface": "mlx-community/gemma-3-270m-it-8bit",
-    "size_mb": 500
+    "size_mb": 500,
+    "gguf": {
+      "huggingface": "ggml-org/gemma-3-270m-it-GGUF",
+      "file": "gemma-3-270m-it-Q8_0.gguf",
+      "size_mb": 290
+    }
   }
 }

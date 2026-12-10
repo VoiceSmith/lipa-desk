@@ -230,6 +230,30 @@ fn player_order(app: &AppHandle, order: &str) {
     }
 }
 
+/// While developing: the engine straight from the source code, with the build's Python (.build-venv, made by
+/// packaging/build_sidecar.py), so a change to the engine or an agent needs only an app restart, not a rebuild.
+/// LIPA_PACKED=1 runs the packed engine instead (as the installer has it). Never in a release build.
+#[cfg(debug_assertions)]
+fn source_engine() -> Option<(std::path::PathBuf, String)> {
+    if std::env::var_os("LIPA_PACKED").is_some() {
+        return None;
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let python = root.join(if cfg!(windows) { ".build-venv/Scripts/python.exe" } else { ".build-venv/bin/python" });
+    if !python.exists() {
+        return None;
+    }
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    let path = format!("{}{sep}{}", root.join("src/engine").display(), root.join("src").display());
+    println!("engine: from source ({})", python.display());
+    Some((python, path))
+}
+
+#[cfg(not(debug_assertions))]
+fn source_engine() -> Option<(std::path::PathBuf, String)> {
+    None
+}
+
 fn start_engine(app: &AppHandle) -> tauri::Result<()> {
     if let Some(port) = PORTS.into_iter().find(|p| is_engine(*p)) {
         open_port(app, port);
@@ -238,7 +262,12 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
     // LIPA_EXIT_WITH_STDIN: the engine stops by itself when this app goes away, even if it is killed
     // The engine is a folder inside the app (engine/: lipa-engine and its libraries), so it starts without unpacking
     let exe = if cfg!(windows) { "lipa-engine.exe" } else { "lipa-engine" };
-    let command = app.shell().command(app.path().resource_dir()?.join("engine").join(exe));
+    let command = match source_engine() {
+        Some((python, path)) => app.shell().command(python)
+            .args(["-c", "from lipa_speech.server import main; main()"])
+            .env("PYTHONPATH", path),
+        None => app.shell().command(app.path().resource_dir()?.join("engine").join(exe)),
+    };
     let command = command.env("LIPA_EXIT_WITH_STDIN", "1");
     // While developing: the engine reads its page from source, so a UI change needs only a reload (no engine rebuild)
     #[cfg(debug_assertions)]

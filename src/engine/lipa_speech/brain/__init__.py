@@ -38,13 +38,24 @@ class RulesThenModel:
         return await self.model.choose(text, skills)
 
 
-def make_brains(models: Path, skills: "list[Skills]", own: str = "") -> dict:
-    """Every brain this computer can run, by its Settings name, taught by the agents' skills. own: your own model's id."""
+runners = qwen.runners  # How models can run on this computer: mlx, gguf
+
+
+def runner_of(wanted: str) -> "str | None":
+    """The runner models use here: the one wanted (Settings: mlx or gguf) if this computer has it, else the one it has."""
+    found = qwen.runners()
+    return wanted if wanted in found else (found[0] if found else None)
+
+
+def make_brains(models: Path, skills: "list[Skills]", own: str = "", runner: str = "mlx") -> dict:
+    """Every brain this computer can run, by its Settings name, taught by the agents' skills. own: your own model's id;
+    runner: how models run (mlx on Apple Silicon, or gguf with llama.cpp), when this computer can do both."""
     rules = Rules(skills)
     brains = {"rules": rules}
-    if qwen.available():  # Apple Silicon (mlx)
-        brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models, skills))
-        brains["gemma"] = RulesThenModel(rules, qwen.Qwen(models, skills, key="gemma"))
+    use = runner_of(runner)
+    if use:
+        brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models, skills, runner=use))
+        brains["gemma"] = RulesThenModel(rules, qwen.Qwen(models, skills, key="gemma", runner=use))
         if own:
-            brains["own"] = RulesThenModel(rules, qwen.Qwen(models, skills, repo=own))
+            brains["own"] = RulesThenModel(rules, qwen.Qwen(models, skills, repo=own, runner=use))
     return brains

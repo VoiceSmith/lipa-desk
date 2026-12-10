@@ -109,10 +109,10 @@
   .tiny svg { width: 15px; height: 15px; }
   .small { padding: 6px 10px; font-size: 13px; }
   .locked { display: inline-block; width: 40px; flex: none; text-align: center; color: var(--muted); font-size: 14px; }  /* Where a switch would be */
-  .switch { position: relative; width: 40px; height: 24px; padding: 0; border-radius: 999px; background: #d4d4de; flex: none; transition: background .15s; }
-  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  .switch { position: relative; width: 32px; height: 18px; padding: 0; border-radius: 999px; background: #d4d4de; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
     box-shadow: 0 1px 2px rgba(17, 17, 27, .2); transition: left .15s; }
-  .switch.on { background: var(--ok); } .switch.on::after { left: 19px; }
+  .switch.on { background: var(--ok); } .switch.on::after { left: 16px; }
   .agent-head { display: flex; align-items: center; gap: 10px; }
   .agent-head .back { padding: 6px 10px; font-size: 13px; }
   .agent-head h3 { margin: 0; flex: 1; font-size: 16px; }
@@ -182,6 +182,10 @@
 
     <h3 class="above">Brain</h3>
     <div class="card">
+      <div id="runnerBox" hidden style="display:none;align-items:center;gap:10px;margin-bottom:12px">
+        <button class="switch" id="mlxSwitch" role="switch" aria-label="Mac M-series (MLX) on or off"></button>
+        <b id="runnerName" style="font-size:13.5px"></b>
+      </div>
       <select id="brain" data-save="brain" aria-label="Brain">
         <option value="rules">Simple rules</option>
         <option value="qwen">Qwen2.5 0.5B</option>
@@ -193,10 +197,10 @@
       <div id="ownBox" style="margin-top:14px">
         <label for="ownModel" style="font-weight:600;font-size:13.5px">Use your own model from Hugging Face</label>
         <div style="display:flex;gap:8px;margin-top:6px">
-          <input id="ownModel" placeholder="mlx-community/Qwen2.5-1.5B-Instruct-4bit" autocomplete="off" spellcheck="false">
+          <input id="ownModel" autocomplete="off" spellcheck="false">
           <button id="useOwn" type="button">Use</button>
         </div>
-        <div class="hint">Its id or link. It must be an MLX model (most <b>mlx-community</b> ones are) and downloads once.
+        <div class="hint"><span id="ownKind"></span> It downloads once.
           We recommend a small one, 1.5B or smaller in 4-bit: it answers fastest and uses the least memory.</div>
       </div>
       <div class="parts" id="parts" style="margin-top:12px"></div>
@@ -260,6 +264,15 @@ function showParts(p) {
     option.textContent = `${m.name}${key === 'qwen' ? ' (default)' : ''}${m.possible ? (m.downloaded ? '' : ` (${m.size_mb} MB download)`) : ' (Macs with Apple Silicon)'}`;
   }
   $('ownBox').hidden = !q.possible;
+  const gguf = b.using === 'gguf';  // How models run here: MLX (a Mac's default) or GGUF (llama.cpp)
+  $('runnerBox').hidden = !(b.runners || []).includes('mlx') || !(b.runners || []).includes('gguf');  // A Mac that can do both
+  $('runnerBox').style.display = $('runnerBox').hidden ? 'none' : 'flex';
+  $('mlxSwitch').classList.toggle('on', b.runner !== 'gguf');
+  $('runnerName').textContent = b.runner !== 'gguf' ? 'Mac only: M-series (MLX)' : 'Mac, Windows and Linux (GGUF)';
+  $('mlxSwitch').setAttribute('aria-checked', String(b.runner !== 'gguf'));
+  $('ownModel').placeholder = gguf ? 'ggml-org/gemma-3-270m-it-GGUF' : 'mlx-community/Qwen2.5-1.5B-Instruct-4bit';
+  $('ownKind').innerHTML = gguf ? 'Its id or link. It must be a <b>GGUF</b> model (a repository with a .gguf file).'
+                                : 'Its id or link. It must be an <b>MLX</b> model (most <b>mlx-community</b> ones are).';
   const ownOption = $('brain').querySelector('[value=own]');
   ownOption.disabled = !o.model;
   ownOption.textContent = o.model ? `Your own: ${o.name || o.model}` : 'Your own model (enter it below)';
@@ -268,7 +281,7 @@ function showParts(p) {
   $('brainHint').textContent = b.chosen === 'rules'
     ? 'Understands set ways of asking: music, YouTube, the time and the date. Runs on this computer.'
     : b.chosen === 'own' ? { loading: `Getting ${o.name} ready (it downloads once)…`, ready: `${o.name} understands more ways of asking. Runs on this computer.`,
-        failed: `${o.name} couldn’t get ready: ${o.error}. Check it's an MLX model, then press Use again.`, off: `${o.name} gets ready when needed.` }[o.state]
+        failed: `${o.name} couldn’t get ready: ${o.error}. Check it's ${gguf ? 'a GGUF' : 'an MLX'} model, then press Use again.`, off: `${o.name} gets ready when needed.` }[o.state]
     : ((m) => ({ loading: m.downloaded ? `Getting ${m.name} ready…` : `Downloading ${m.name} (${m.size_mb} MB), once…`,
         ready: `${m.name} understands more ways of asking. Runs on this computer.`,
         failed: `${m.name} couldn’t get ready: ${m.error}. Choose it again to retry.`,
@@ -575,6 +588,18 @@ document.querySelectorAll('[data-save]').forEach(el => {
     el.blur(); look();  // A refused choice goes back to what is saved
   };
 });
+
+// Mac M-series: models run with MLX (on, the default) or GGUF (off)
+$('mlxSwitch').onclick = async () => {
+  const runner = $('mlxSwitch').classList.contains('on') ? 'gguf' : 'mlx';
+  const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ runner }) });
+  const out = await res.json();
+  $('savedBrain').className = 'msg ' + (res.ok ? 'ok' : 'bad');
+  $('savedBrain').textContent = res.ok ? 'Saved' : out.error;
+  setTimeout(() => { $('savedBrain').textContent = ''; }, 1500);
+  if (res.ok) current = out;
+  look();
+};
 
 // Your own model: saved and chosen as the brain in one go
 $('ownModel').oninput = () => { $('ownModel').dataset.typed = '1'; };

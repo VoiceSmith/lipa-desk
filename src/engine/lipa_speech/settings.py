@@ -19,6 +19,7 @@ class Settings:
     voice: str = "female"            # or "male"
     brain: str = "rules"
     own_model: str = ""               # Your own model for the brain: a Hugging Face model id (mlx-community/...)
+    runner: str = "mlx"               # How models run on a Mac: mlx (Apple's, fastest) or gguf (llama.cpp, as on Windows)
     start_at_login: str = "tray"     # The desktop app starts by itself at login: quietly in the menu bar, with its window, or not
     agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
     off: list = field(default_factory=list)  # The agents switched off in Settings › Agents, by name; the rest are on
@@ -72,6 +73,9 @@ class Settings:
             raise ValueError("Your own model is a Hugging Face model id, like mlx-community/Qwen2.5-1.5B-Instruct-4bit")
         if brain == "own" and not own:
             raise ValueError("Enter a Hugging Face model first")
+        runner = changes.get("runner", self.runner)
+        if runner not in ("mlx", "gguf"):
+            raise ValueError("Models run with MLX or GGUF")
         start_at_login = changes.get("start_at_login", self.start_at_login)
         start_at_login = OLD_STARTS.get(start_at_login, start_at_login)
         if start_at_login not in STARTS:
@@ -86,6 +90,7 @@ class Settings:
         self.off = sorted(set(off))
         self.brain = brain
         self.own_model = own
+        self.runner = runner
         self.agent = agent if slug else ""
         self.start_at_login = start_at_login
 
