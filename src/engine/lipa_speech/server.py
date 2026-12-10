@@ -160,13 +160,14 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     def brain() -> dict:
         """Settings' Brain: simple rules, or Qwen, which downloads once when chosen and then understands instead."""
-        qwen, own = brains.get("qwen"), brains.get("own")
+        own = brains.get("own")
+        small = lambda key: {**models.described(key, getattr(ear, "models", None)),
+                             "possible": key in brains,  # Apple Silicon Macs (mlx) for now
+                             "state": brains[key].state if key in brains else "off", "error": brains[key].error if key in brains else ""}
         return {"chosen": settings.brain,
                 "own": {"model": settings.own_model, "name": own.name if own else "", "state": own.state if own else "off",
                         "error": own.error if own else ""},
-                "qwen": {**models.described("qwen", getattr(ear, "models", None)),
-                                                   "possible": qwen is not None,  # Apple Silicon Macs (mlx) for now
-                                                   "state": qwen.state if qwen else "off", "error": qwen.error if qwen else ""}}
+                "qwen": small("qwen"), "gemma": small("gemma")}
 
     def think() -> None:
         """Gets the chosen brain ready in the background: a model downloads the first time, then loads."""
@@ -276,7 +277,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             return web.json_response({"error": "Only this app can change its settings."}, status=403)
         try:
             changes = await request.json()
-            if changes.get("brain") in ("qwen", "own") and "qwen" not in brains:
+            if changes.get("brain") in ("qwen", "gemma", "own") and "qwen" not in brains:
                 raise ValueError("Models run on Macs with Apple Silicon for now.")
             had = settings.own_model
             if isinstance(changes.get("off"), list) and system & set(changes["off"]):

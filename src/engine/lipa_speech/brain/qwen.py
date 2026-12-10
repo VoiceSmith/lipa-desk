@@ -20,12 +20,16 @@ class Qwen:
 
     name, MODEL = "Qwen2.5 0.5B", "qwen"  # models/models.json
 
-    def __init__(self, models: Path, skills: "list[Skills]", repo: str = ""):
-        """repo: your own model instead, a Hugging Face model id in MLX form (mlx-community/...)."""
+    def __init__(self, models: Path, skills: "list[Skills]", repo: str = "", key: str = "qwen"):
+        """key: which of models/models.json's small models (qwen, gemma); repo: your own instead, a Hugging Face model id in
+        MLX form (mlx-community/...)."""
         self.models, self.skills, self.model, self.lock = models, skills, None, asyncio.Lock()
-        self.state, self.error, self.repo = "off", "", repo
+        self.state, self.error, self.repo, self.MODEL = "off", "", repo, key
         if repo:
             self.name = repo.split("/")[-1]
+        elif key != "qwen":
+            from ..models import manifest
+            self.name = manifest()[key]["name"]
 
     async def prepare(self) -> bool:
         """Downloads the model the first time and loads it; True once it is ready."""
@@ -42,7 +46,7 @@ class Qwen:
 
     def load(self) -> None:
         from mlx_lm import load  # The [smart] extra
-        self.model = load(str(self.own_folder() if self.repo else fetch("qwen", self.models)))  # models/models.json
+        self.model = load(str(self.own_folder() if self.repo else fetch(self.MODEL, self.models)))  # models/models.json
 
     def own_folder(self) -> Path:
         """Your own model's folder, downloading it from Hugging Face the first time."""

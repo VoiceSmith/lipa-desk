@@ -34,5 +34,13 @@
     "license": "Apache-2.0",
     "huggingface": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
     "size_mb": 280
+  },
+  "gemma": {
+    "name": "Gemma 3 270M",
+    "what": "Optional tiny model, instead of Qwen: Gemma 3 270M Instruct, 8-bit (mlx, Apple Silicon)",
+    "official": "https://huggingface.co/google/gemma-3-270m-it",
+    "license": "Gemma Terms of Use",
+    "huggingface": "mlx-community/gemma-3-270m-it-8bit",
+    "size_mb": 500
   }
 }

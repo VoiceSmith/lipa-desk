@@ -19,6 +19,15 @@ class OwnModelTests(unittest.TestCase):
             Settings().update({"brain": "own"})
 
 
+class SmallModelTests(unittest.TestCase):
+    def test_gemma_is_a_brain_beside_qwen(self):
+        from lipa_speech.models import manifest
+        s = Settings()
+        s.update({"brain": "gemma"})
+        self.assertEqual(s.brain, "gemma")
+        self.assertEqual(manifest()["gemma"]["huggingface"], "mlx-community/gemma-3-270m-it-8bit")
+
+
 class StartsOffTests(unittest.TestCase):
     def test_an_agent_that_starts_off_is_switched_off_once(self):
         s = Settings()

@@ -185,6 +185,7 @@
       <select id="brain" data-save="brain" aria-label="Brain">
         <option value="rules">Simple rules</option>
         <option value="qwen">Qwen2.5 0.5B</option>
+        <option value="gemma">Gemma 3 270M</option>
         <option value="own" disabled>Your own model</option>
       </select>
       <div class="hint" id="brainHint"></div>
@@ -252,22 +253,26 @@ let partsShown = '';
 function showParts(p) {
   if (!p) return;
   const b = p.brain, q = b.qwen, o = b.own || {};
-  $('brain').querySelector('[value=qwen]').disabled = !q.possible;
+  for (const key of ['qwen', 'gemma']) {  // The small models: each downloads once, when chosen
+    const m = b[key], option = $('brain').querySelector(`[value=${key}]`);
+    if (!m) continue;
+    option.disabled = !m.possible;
+    option.textContent = `${m.name}${key === 'qwen' ? ' (default)' : ''}${m.possible ? (m.downloaded ? '' : ` (${m.size_mb} MB download)`) : ' (Macs with Apple Silicon)'}`;
+  }
   $('ownBox').hidden = !q.possible;
   const ownOption = $('brain').querySelector('[value=own]');
   ownOption.disabled = !o.model;
   ownOption.textContent = o.model ? `Your own: ${o.name || o.model}` : 'Your own model (enter it below)';
   if (document.activeElement !== $('ownModel') && !$('ownModel').dataset.typed) $('ownModel').value = o.model || '';
-  $('brain').querySelector('[value=qwen]').textContent = `Qwen2.5 0.5B${q.possible ? (q.downloaded ? '' : ` (${q.size_mb} MB download)`) : ' (Macs with Apple Silicon)'}`;
   if (document.activeElement !== $('brain')) $('brain').value = b.chosen;
   $('brainHint').textContent = b.chosen === 'rules'
     ? 'Understands set ways of asking: music, YouTube, the time and the date. Runs on this computer.'
     : b.chosen === 'own' ? { loading: `Getting ${o.name} ready (it downloads once)…`, ready: `${o.name} understands more ways of asking. Runs on this computer.`,
         failed: `${o.name} couldn’t get ready: ${o.error}. Check it's an MLX model, then press Use again.`, off: `${o.name} gets ready when needed.` }[o.state]
-    : { loading: q.downloaded ? 'Getting Qwen ready…' : `Downloading Qwen (${q.size_mb} MB), once…`,
-        ready: 'Qwen understands more ways of asking. Runs on this computer.',
-        failed: `Qwen couldn’t get ready: ${q.error}. Choose it again to retry.`,
-        off: 'Qwen gets ready when needed.' }[q.state];
+    : ((m) => ({ loading: m.downloaded ? `Getting ${m.name} ready…` : `Downloading ${m.name} (${m.size_mb} MB), once…`,
+        ready: `${m.name} understands more ways of asking. Runs on this computer.`,
+        failed: `${m.name} couldn’t get ready: ${m.error}. Choose it again to retry.`,
+        off: `${m.name} gets ready when needed.` }[m.state]))(b[b.chosen] || q);
   const row = (icon, role, name, badges, detail) =>
     `<div class="part"><span class="icon">${icon}</span><b><span class="role">${role}:</span> ${esc(name)}${badges}</b><small>${detail}</small></div>`;
   const model = (m) => [m.default ? '<span class="badge">Default</span>' : '', '<span class="badge local">On this computer</span>'].join('');

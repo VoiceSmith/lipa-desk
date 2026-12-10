@@ -3,6 +3,7 @@ the agents knowing (Settings: Brain). A brain knows no agent's words itself: the
 
   rules  simple rules (rules.py): instant, always ready, the default
   qwen   the rules first, then the small Qwen model (qwen.py) for what they miss; downloads once when chosen
+  gemma  the same with Gemma 3 270M instead of Qwen
   own    the same with your own model from Hugging Face (an MLX one), set in Settings
 """
 from pathlib import Path
@@ -43,6 +44,7 @@ def make_brains(models: Path, skills: "list[Skills]", own: str = "") -> dict:
     brains = {"rules": rules}
     if qwen.available():  # Apple Silicon (mlx)
         brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models, skills))
+        brains["gemma"] = RulesThenModel(rules, qwen.Qwen(models, skills, key="gemma"))
         if own:
             brains["own"] = RulesThenModel(rules, qwen.Qwen(models, skills, repo=own))
     return brains
