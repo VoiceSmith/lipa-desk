@@ -36,7 +36,7 @@ answer, spoken here.
   - [Find jobs on LinkedIn](src/agents/user/linkedin_jobs/README.md): "Apply for a job" opens LinkedIn Jobs, searched and
     filtered; you apply
   - [Write a post on X](src/agents/user/x_post/README.md): "Write a tweet saying …" opens a new post with it written; you
-    press Post
+    press Post (off until you switch it on)
   Switch them on or off, change their settings and preview their card in Settings › Agents.
 
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.

@@ -41,6 +41,8 @@ class StartsOffTests(unittest.TestCase):
         from agents.user.weather import Weather
         from agents.user.youtube.tools import YouTube
         self.assertEqual((Weather.skills.starts, YouTube.skills.starts), ("off", "on"))
+        from agents.user.x_post import XPost
+        self.assertEqual(XPost.skills.starts, "off")
 
 
 if __name__ == "__main__":

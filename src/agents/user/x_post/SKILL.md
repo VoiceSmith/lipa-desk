@@ -1,6 +1,6 @@
 ---
 name: x_post
-version: 0.1.0
+version: 0.1.1
 title: Write a post on X
 icon: ✍️
 kind: user
@@ -8,6 +8,7 @@ description: Opens a new post on X (Twitter) in your browser with what you said 
 network: x.com
 cues: tweet, post, x, twitter
 model: write
+starts: off
 ---
 
 # Write a post on X
