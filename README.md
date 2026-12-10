@@ -26,7 +26,7 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 ## Agents
 
 - **Built in:** the time, the date and the day, answered on your computer at once ("What time is it?").
-- **YouTube** is the first agent: "Play lo-fi jazz", "Pause", "Next".
+- **YouTube** is the first agent: "Play lo-fi jazz", "Pause", "Next". [What it understands](src/agents/youtube/README.md).
 
 **Add your own:** a folder in `src/agents/` with a `SKILL.md` (what it can do, in plain words and examples) and a
 `tools.py` (one method per tool). See [An agent](#an-agent).
@@ -86,51 +86,17 @@ the menu bar (tray) and delete the app; its speech models and settings are in `~
 
 It lives in the menu bar (tray): closing the window keeps it there; Quit stops it.
 
-### Answered on your computer
-
-"What time is it?", "What's the date today?" and "What day is it?" are answered at once, without your agent. Questions
-like "What time do you open?" still go to your agent.
-
-### YouTube by voice
-
-| Say | It does |
-|---|---|
-| "Open YouTube" | opens YouTube |
-| "Play Bohemian Rhapsody" | plays the top result |
-| "Search YouTube for pasta recipes" / "Find videos about volcanoes" | shows the results |
-| "Tell me a kids story" / "Show me how to tie a tie" / "Watch Peppa Pig" | plays it |
-| "Video mode" / "Music mode" / "Lyrics mode" | what YouTube plays: anything as asked, video songs, songs with lyrics (also in Music, in the app) |
-| "Player mode" / "Browser mode" | play inside the app (controlled by voice; ads muted) or in your browser |
-| "Pause", "Stop", "Next", "Louder", "Mute" | controls what plays in the app ("Stop" pauses) |
-| "Close", "Close the song", "Close YouTube" | closes the player |
-
-Anything else goes to your agent, so questions like "Are you open on Sunday?" still reach it. In Settings, YouTube by voice
-can be off, on (fixed phrasings, instant), or on with a small on-device model (Apple Silicon) that understands more ways
-of saying it, like "put some jazz on". It only ever opens YouTube pages; nothing said runs as a program.
-
 ## How it's organised
 
 ```
 src/
-  engine/lipa_speech/      the core voice engine (Python): ears, mouth, brain. It knows no agent
-    server.py              screens, settings, the lipa page, the voice socket; wires the agents in (main); settings.py
-    models.py              downloads a model from models/models.json, once
-    basics.py              the time, the date, the day: answered here
-    ports.py               the parts every backend fits: Ear, Mouth, Brain, Chat (a connected lipa agent)
-    voice/                 ear.py (speech to text), mouth.py (text to speech), turns.py (when you start and stop talking)
-    brain/                 understands what you say, taught by the agents' Skills: rules.py (simple rules, the default), qwen.py (the small Qwen model)
-    talk/                  chat.py (a connected lipa agent's chat), call.py (one call: ear -> brain -> an agent or the lipa agent -> mouth)
-    ui/index.html          the app's screen
-  engine/lipa_core/        the agent contract, beside the engine and depending on nothing of it: agent.py (Agent and its
-                           defaults), action.py, skill.py (reads SKILL.md, checks every action), web.py (only the agent's
-                           listed sites), words.py (plain words; which sentences are questions for the business)
-  agents/                  agents: each uses lipa_core only, never the engine, to do one thing by voice
-    youtube/               SKILL.md (its tools, examples and only site: taught to the brain, checked by the tests),
-                           rules.py (Simple rules' patterns), tools.py (does each tool), player.py (browser or app window)
-  app/                     the desktop shell: window, tray, YouTube player window; starts the engine
-models/                    models.json: every model, its official source and licence. No model files are kept here
-tests/                     the engine's tests
-packaging/                 builds the engine as one program for the app
+  engine/lipa_speech/   the voice engine (Python): ears (speech to text), mouth (text to speech), brain, the app's screen
+  engine/lipa_core/     the agent contract every agent builds on
+  agents/               the agents, one folder each (youtube): add yours here
+  app/                  the desktop shell (Tauri): window, tray, player window; starts the engine
+models/                 where each model comes from (models.json); no model files are kept here
+tests/                  the tests
+packaging/              builds the engine into one program for the app
 ```
 
 ### An agent
