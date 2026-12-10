@@ -66,6 +66,8 @@ class Settings:
         own = str(changes.get("own_model", self.own_model)).strip()
         own = re.sub(r"^(?:https?://)?(?:www\.)?huggingface\.co/", "", own).split("?")[0].strip("/")  # A pasted link works too
         own = "/".join(own.split("/")[:2])  # org/name, without /tree/main...
+        if "brain" in changes and brain != "own" and "own_model" not in changes:
+            own = ""  # Another brain chosen: your own model is forgotten (enter it again to use it)
         if own and not MODEL_ID.match(own):
             raise ValueError("Your own model is a Hugging Face model id, like mlx-community/Qwen2.5-1.5B-Instruct-4bit")
         if brain == "own" and not own:

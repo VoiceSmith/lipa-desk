@@ -18,6 +18,14 @@ class OwnModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Settings().update({"brain": "own"})
 
+    def test_choosing_another_brain_forgets_it(self):
+        s = Settings()
+        s.update({"own_model": "mlx-community/gemma-3-270m-it-8bit", "brain": "own"})
+        s.update({"brain": "gemma"})
+        self.assertEqual((s.brain, s.own_model), ("gemma", ""))
+        s.update({"voice": "male"})  # Other settings leave the brain alone
+        self.assertEqual(s.brain, "gemma")
+
 
 class SmallModelTests(unittest.TestCase):
     def test_gemma_is_a_brain_beside_qwen(self):
