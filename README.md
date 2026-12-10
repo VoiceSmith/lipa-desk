@@ -1,16 +1,5 @@
 # lipa desk
 
-Talk to your [lipa](https://lipa.live) agent in English, from your desktop. The listening and the speaking happen on your
-computer; the answers come from your lipa agent. Say "play lo-fi jazz" and it plays on YouTube instead.
-
-```
-you speak -> speech to text (here) -> "play ..."?  yes -> YouTube
-                                                    no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
-```
-
-Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
-[TRADEMARKS.md](TRADEMARKS.md).
-
 ## Why a desktop agent
 
 Most of what we ask a computer every day is small: play a song, tell the time, pause the music, open a page. That shouldn't
@@ -22,6 +11,17 @@ need a subscription or a giant model in the cloud. lipa desk is a voice agent th
 
 The idea: a desktop that does the small things when you ask, with agents anyone can write, so nobody pays for a simple
 agent again.
+
+Talk to your [lipa](https://lipa.live) agent in English, from your desktop. The listening and the speaking happen on your
+computer; the answers come from your lipa agent. Say "play lo-fi jazz" and it plays on YouTube instead.
+
+```
+you speak -> speech to text (here) -> "play ..."?  yes -> YouTube
+                                                    no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
+```
+
+Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
+[TRADEMARKS.md](TRADEMARKS.md).
 
 ## Agents
 
