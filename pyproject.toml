@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lipa-speech"
-version = "0.2.25"
+version = "0.2.26"
 description = "lipa desk: talk to a lipa agent in English, with Whisper and Kokoro on your computer, plus desktop commands"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
