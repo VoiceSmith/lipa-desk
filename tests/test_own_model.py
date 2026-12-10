@@ -19,5 +19,20 @@ class OwnModelTests(unittest.TestCase):
             Settings().update({"brain": "own"})
 
 
+class StartsOffTests(unittest.TestCase):
+    def test_an_agent_that_starts_off_is_switched_off_once(self):
+        s = Settings()
+        self.assertTrue(s.meet([("youtube", "on"), ("weather", "off")]))
+        self.assertEqual((s.off, s.seen), (["weather"], ["weather", "youtube"]))
+        s.update({"off": []})  # You switch it on: it stays on
+        self.assertFalse(s.meet([("youtube", "on"), ("weather", "off")]))
+        self.assertEqual(s.off, [])
+
+    def test_weather_starts_off(self):
+        from agents.user.weather import Weather
+        from agents.user.youtube.tools import YouTube
+        self.assertEqual((Weather.skills.starts, YouTube.skills.starts), ("off", "on"))
+
+
 if __name__ == "__main__":
     unittest.main()

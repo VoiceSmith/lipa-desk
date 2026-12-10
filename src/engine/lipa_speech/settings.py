@@ -24,6 +24,14 @@ class Settings:
     off: list = field(default_factory=list)  # The agents switched off in Settings › Agents, by name; the rest are on
     agent_settings: dict = field(default_factory=dict)  # Each agent's own settings, {name: {key: value}}, checked by the agent
     picks: dict = field(default_factory=dict)  # Which agent you picked when two were sure, by sentence (crew.Choices)
+    seen: list = field(default_factory=list)   # The agents met so far: one that starts off is switched off when first met
+
+    def meet(self, agents: "list[tuple[str, str]]") -> bool:
+        """agents: (name, starts on|off). The new ones are remembered, and switched off if they start off; True if any were new."""
+        new = [(n, s) for n, s in agents if n not in self.seen]
+        self.seen = sorted(set(self.seen) | {n for n, _ in new})
+        self.off = sorted(set(self.off) | {n for n, s in new if s == "off"})
+        return bool(new)
 
     # The store agents keep their settings in (lipa_core.Store); saved with the rest by whoever owns the file
     def get(self, agent: str, key: str) -> "str | None":
@@ -98,6 +106,8 @@ class Settings:
             raw, saved = {}, {}
         if not isinstance(saved.get("picks"), dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in saved["picks"].items()):
             saved.pop("picks", None)
+        if not isinstance(saved.get("seen"), list) or not all(isinstance(n, str) and AGENT.match(n) for n in saved["seen"]):
+            saved.pop("seen", None)
         if not isinstance(saved.get("agent_settings"), dict) or not all(isinstance(v, dict) for v in saved["agent_settings"].values()):
             saved.pop("agent_settings", None)
         settings = cls(**saved)

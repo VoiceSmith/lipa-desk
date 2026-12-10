@@ -3,7 +3,8 @@ checks that keep a brain to it. Markdown declares and teaches; code does, and ev
 
 SKILL.md (agents/user/youtube/SKILL.md is the example):
   front matter  name, version (1.2.0: the agent's own, raised when it changes), title, icon, kind (system: always on, part of lipa desk; user: can be switched off), description,
-                network (sites), cues (word starts that make it worth asking a model), model (tools a model may name)
+                network (sites), cues (word starts that make it worth asking a model), model (tools a model may name),
+                starts (on, the default, or off: a user agent switched off until you switch it on)
   ## Prompt     what a model is told first
   ## Tools      - `play(target, style?: lyrics|video)`: what it does      (target and style, optional with ?, choices with |)
   ## Examples   - "Play hello with lyrics" → play(hello, lyrics)          (→ none: not for this agent; (model): only a model gets it)
@@ -63,6 +64,7 @@ class Skills:
     rules: "Callable[[str], Action | None]"
     intro: str = ""
     version: str = "1.0.0"  # The agent's own version, from its SKILL.md
+    starts: str = "on"      # on, or off: switched off until you switch it on (user agents only)
     prompt: str = field(init=False)
 
     def __post_init__(self):
@@ -206,11 +208,15 @@ def load(path: Path, rules: "Callable[[str], Action | None]") -> Skills:
     version = front.get("version", "")
     if not re.match(r"^\d+\.\d+\.\d+$", version):
         raise ValueError(f"{path}: version is required, like 1.0.0, not {version or 'missing'}")
+    starts = front.get("starts", "on")
+    if starts not in ("on", "off") or (kind == "system" and starts == "off"):
+        raise ValueError(f"{path}: starts is on or off (a system agent is always on), not {starts}")
     skills = Skills(name=front["name"], description=front.get("description", ""), title=front.get("title", front["name"]),
                     icon=front.get("icon", "🧩"), kind=kind, network=words(front.get("network", "")),
                     cues=cues_of(words(front.get("cues", ""))),
                     tools=tools, model=words(front.get("model", "")), examples=[example_of(x) for x in items("examples")],
-                    rules=rules, intro=parts.get("prompt", ""), version=version)
+                    rules=rules, intro=parts.get("prompt", ""), version=version,
+                    starts=starts)
     for e in skills.examples:
         if e.action and not skills.allows(e.action):
             raise ValueError(f'{path}: "{e.said}" → {as_json(e.action)} is not one of its tools as listed')

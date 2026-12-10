@@ -483,6 +483,9 @@ def main() -> None:
     agents = [crew.Remote(folder, module, store, on=lambda name=folder.name: name not in settings.off, in_app=in_app,
                           tell_app=lambda line: print(line, flush=True), home=f"http://{host}:{port}")
               for folder, module in crew.found(Path(found_agents.__file__).parent)]
+    if settings.meet([(a.skills.name, a.skills.starts) for a in agents]):  # New agents: off if their SKILL.md says starts: off
+        settings.save(path)
+
     def tell(name):  # The app's player window closing, told to every agent (from the thread reading the app's pipe)
         loop = holder.get("loop")
         if loop:

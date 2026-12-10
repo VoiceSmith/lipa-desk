@@ -1,6 +1,6 @@
 ---
 name: weather
-version: 0.2.0
+version: 0.2.1
 title: Weather
 icon: 🌤️
 kind: user
@@ -8,6 +8,7 @@ description: Says the weather now and tomorrow, for your city or any city.
 network: geocoding-api.open-meteo.com, api.open-meteo.com
 cues: weather, rain, snow, forecast, temperature
 model: now, tomorrow
+starts: off
 ---
 
 # Weather

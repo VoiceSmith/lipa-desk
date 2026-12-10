@@ -142,7 +142,7 @@ its own. It may not change `claim`, `handle` or `do`, so every action goes throu
 `SKILL.md` is the one place its knowledge is written:
 
 - **front matter:** its name, its own `version` (raise it when the agent changes), its only sites (`network`), the word starts worth asking Qwen about (`cues`), the tools Qwen may
-  name
+  name (`model`), and `starts: off` for a user agent that stays off until you switch it on (Weather)
 - **Tools:** what it can do, with each argument's allowed values, e.g. `control(target: pause|resume|next)`
 - **Examples:** a sentence and the tool it means. Qwen is shown them, and the tests check the Simple rules against every one
 
