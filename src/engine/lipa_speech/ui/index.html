@@ -185,11 +185,20 @@
       <select id="brain" data-save="brain" aria-label="Brain">
         <option value="rules">Simple rules</option>
         <option value="qwen">Qwen2.5 0.5B</option>
+        <option value="own" disabled>Your own model</option>
       </select>
       <div class="hint" id="brainHint"></div>
       <div class="msg" id="savedBrain" style="margin-top:8px"></div>
+      <div id="ownBox" style="margin-top:14px">
+        <label for="ownModel" style="font-weight:600;font-size:13.5px">Use your own model from Hugging Face</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <input id="ownModel" placeholder="mlx-community/Qwen2.5-1.5B-Instruct-4bit" autocomplete="off" spellcheck="false">
+          <button id="useOwn" type="button">Use</button>
+        </div>
+        <div class="hint">Its id or link. It must be an MLX model (most <b>mlx-community</b> ones are) and downloads once.
+          We recommend a small one, 1.5B or smaller in 4-bit: it answers fastest and uses the least memory.</div>
+      </div>
       <div class="parts" id="parts" style="margin-top:12px"></div>
-      <div class="hint">Using your own models is coming.</div>
     </div>
 
     <div id="agentsCard">
@@ -242,12 +251,19 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 let partsShown = '';
 function showParts(p) {
   if (!p) return;
-  const b = p.brain, q = b.qwen;
+  const b = p.brain, q = b.qwen, o = b.own || {};
   $('brain').querySelector('[value=qwen]').disabled = !q.possible;
+  $('ownBox').hidden = !q.possible;
+  const ownOption = $('brain').querySelector('[value=own]');
+  ownOption.disabled = !o.model;
+  ownOption.textContent = o.model ? `Your own: ${o.name || o.model}` : 'Your own model (enter it below)';
+  if (document.activeElement !== $('ownModel') && !$('ownModel').dataset.typed) $('ownModel').value = o.model || '';
   $('brain').querySelector('[value=qwen]').textContent = `Qwen2.5 0.5B${q.possible ? (q.downloaded ? '' : ` (${q.size_mb} MB download)`) : ' (Macs with Apple Silicon)'}`;
   if (document.activeElement !== $('brain')) $('brain').value = b.chosen;
   $('brainHint').textContent = b.chosen === 'rules'
     ? 'Understands set ways of asking: music, YouTube, the time and the date. Runs on this computer.'
+    : b.chosen === 'own' ? { loading: `Getting ${o.name} ready (it downloads once)…`, ready: `${o.name} understands more ways of asking. Runs on this computer.`,
+        failed: `${o.name} couldn’t get ready: ${o.error}. Check it's an MLX model, then press Use again.`, off: `${o.name} gets ready when needed.` }[o.state]
     : { loading: q.downloaded ? 'Getting Qwen ready…' : `Downloading Qwen (${q.size_mb} MB), once…`,
         ready: 'Qwen understands more ways of asking. Runs on this computer.',
         failed: `Qwen couldn’t get ready: ${q.error}. Choose it again to retry.`,
@@ -554,6 +570,20 @@ document.querySelectorAll('[data-save]').forEach(el => {
     el.blur(); look();  // A refused choice goes back to what is saved
   };
 });
+
+// Your own model: saved and chosen as the brain in one go
+$('ownModel').oninput = () => { $('ownModel').dataset.typed = '1'; };
+$('useOwn').onclick = async () => {
+  const res = await fetch('/lipa-speech/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ own_model: $('ownModel').value.trim(), brain: 'own' }) });
+  const out = await res.json();
+  const said = $('savedBrain');
+  said.className = 'msg ' + (res.ok ? 'ok' : 'bad');
+  said.textContent = res.ok ? 'Saved: it downloads once, then answers' : out.error;
+  setTimeout(() => { said.textContent = ''; }, 3000);
+  if (res.ok) { delete $('ownModel').dataset.typed; current = out; }
+  look();
+};
 
 // --- lipa.live: build your own agent (opens in the browser) ---
 // The button grows into the lipa.live card, in its place; ✕ folds it back into the button

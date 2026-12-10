@@ -4,13 +4,16 @@ Both answer the same questions: can you?, do it, your settings, your status. rou
   Remote   one agent's process: started here, spoken to with lipa_core.protocol, started again if it dies. When the engine
            goes, its stdin closes and it exits (on Linux the kernel also ends it); when it dies, the engine carries on.
   route    every agent that is on is asked "can you?" at once, from its own rules. One is sure: it does it, the others are
-           told. One holds the mic (YouTube while music plays): only system agents that are sure still answer (their rules
+           told. Two user agents sure: you are asked which ("Weather news or YouTube?"), and your pick is remembered for
+           that sentence (Choices). One holds the mic (YouTube while music plays): only system agents that are sure still answer (their rules
            match whole plain questions, so not lyrics); nobody else hears it. Only maybes: the model is asked once,
            about all of them together. Nobody: None, for the lipa agent.
 """
 import asyncio
 import os
+import re
 import sys
+import time
 from pathlib import Path
 
 from lipa_core import Action, Claim, protocol, skill
@@ -21,6 +24,8 @@ CAN_WAIT = 1.0     # Seconds an agent has to answer "can you?" before it counts 
 DO_WAIT = 30.0     # And to do it (a web page may be slow)
 RESTARTS = (1, 2, 5, 10, 30, 60)  # Seconds before starting a crashed agent again, longer each time it crashes
 APP_LINES = ("LIPA_PLAYER ",)  # What an agent may tell the desktop app
+ANSWER_WAIT = 30  # Seconds to answer "which one?" before the question is dropped
+ORDINALS = {"first": 0, "one": 0, "1": 0, "second": 1, "two": 1, "2": 1, "third": 2, "three": 2, "3": 2}
 SYSTEM = ("clock",)  # The system agents lipa desk ships: always on, first in a tie. No other agent can be one
 
 
@@ -231,14 +236,67 @@ def found(folder: Path) -> "list[tuple[Path, str]]":
     return rows
 
 
+class Choices:
+    """Which agent you picked when two were sure, by sentence (kept in settings), and the question waiting for an answer."""
+
+    def __init__(self, picks: "dict | None" = None, save=lambda: None, now=time.monotonic):
+        self.picks = picks if picks is not None else {}
+        self.save, self.now = save, now
+        self.pending = None  # (the sentence's key, [(agent, claim)], asked at)
+
+    def ask(self, text: str, options: list) -> str:
+        self.pending = (key_of(text), options, self.now())
+        names = [spoken(a) for a, _ in options]
+        return f"Should {', '.join(names[:-1])} or {names[-1]} do that?"
+
+    def answer(self, text: str):
+        """The question's answer -> (agent, claim), remembered; None (not an answer, or too late): the question is dropped."""
+        if not self.pending:
+            return None
+        key, options, at = self.pending
+        self.pending = None
+        if self.now() - at > ANSWER_WAIT:
+            return None
+        words = set(key_of(text).split())
+        hits = [o for o in options if words & set(o[0].skills.name.split("_"))]
+        place = next((ORDINALS[w] for w in key_of(text).split() if w in ORDINALS), None)
+        if len(hits) != 1 and place is not None and place < len(options):
+            hits = [options[place]]
+        if len(hits) != 1:
+            return None
+        self.picks[key] = hits[0][0].skills.name
+        while len(self.picks) > 200:  # The oldest go first
+            self.picks.pop(next(iter(self.picks)))
+        self.save()
+        return hits[0]
+
+    def picked(self, text: str, options: list):
+        name = self.picks.get(key_of(text))
+        return next((o for o in options if o[0].skills.name == name), None)
+
+
+def key_of(text: str) -> str:
+    """A sentence, as picks remember it: lower case, words only."""
+    return " ".join(re.findall(r"[a-z0-9']+", text.lower().replace("’", "'")))
+
+
+def spoken(agent) -> str:
+    return agent.skills.name.replace("_", " ")
+
+
 def first(agents: list) -> int:
     """Who wins a tie: system agents, then the order they are in."""
     return min(range(len(agents)), key=lambda i: (agents[i].skills.kind != "system", i))
 
 
-async def route(text: str, agents: list, brain=None) -> "tuple[str | None, str]":
-    """A sentence -> (what was said, by which agent); (None, "") for the lipa agent; ("", name) ignored: name holds the mic."""
+async def route(text: str, agents: list, brain=None, choices: "Choices | None" = None) -> "tuple[str | None, str]":
+    """A sentence -> (what was said, by which agent); (None, "") for the lipa agent; ("", name) ignored: name holds the mic;
+    (a question, "choosing"): two user agents were sure, and you are asked which."""
     live = [a for a in agents if a.skills.kind == "system" or a.on()]
+    answered = choices.answer(text) if choices else None
+    if answered and answered[0] in live:  # "Weather": the answer to "which one?"
+        agent, claim = answered
+        return await doing(agent, claim.action, claim.text, live)
     claims = await asyncio.gather(*(a.claim(text) for a in live))
     held = [a for a, c in zip(live, claims) if c.level == HOLD]
     sure = [(a, c) for a, c in zip(live, claims) if c.level == SURE and c.action]
@@ -248,6 +306,10 @@ async def route(text: str, agents: list, brain=None) -> "tuple[str | None, str]"
             return "", held[0].skills.name
     if sure:
         agent, claim = sure[first([a for a, _ in sure])]
+        if len(sure) > 1 and agent.skills.kind != "system" and choices is not None:  # Two user agents sure: yours to pick
+            agent, claim = choices.picked(text, sure) or (None, None)
+            if agent is None:
+                return choices.ask(text, sure), "choosing"
         action = claim.action
     else:
         maybe = [(a, c) for a, c in zip(live, claims) if c.level == MAYBE]
@@ -255,6 +317,11 @@ async def route(text: str, agents: list, brain=None) -> "tuple[str | None, str]"
         if not picked:
             return None, ""
         agent, action = next(a for a, _ in maybe if a.skills.name == picked[0]), picked[1]
+    return await doing(agent, action, text, live)
+
+
+async def doing(agent, action: Action, text: str, live: list) -> "tuple[str | None, str]":
+    """The one chosen does it; the others are told."""
     for other in live:
         if other is not agent:
             other.taken(agent.skills.name, text)

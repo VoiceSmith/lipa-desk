@@ -475,9 +475,9 @@ class HomeTalkTests(AppTests):
                 await ws.close()
             finally:
                 FakeEar.hear = lambda self, audio: "is the paneer tikka spicy"
-        self.assertEqual(said[0][0], "Hi! Ask me to play something on YouTube. ")
+        self.assertEqual(said[0][0], "Hi! What can I do for you? ")
         self.assertEqual(said[0][-1], "Opening YouTube. ")
-        self.assertIn("YouTube", said[1][-1])
+        self.assertIn("YouTube", " ".join(said[1]))
         self.assertEqual(self.opened, ["https://www.youtube.com"])
         self.assertEqual(self.brain.seen, [])  # No agent was asked
 

@@ -28,6 +28,7 @@ Checked by the tests against its Simple rules.
 - "What time is it?" → time()
 - "Can you tell me what time it is?" → time()
 - "Lipa, what's the time" → time()
+- "What is the time right now?" → time()
 - "What's the date today?" → date()
 - "Today's date" → date()
 - "What day is it today?" → day()

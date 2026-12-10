@@ -6,7 +6,8 @@ from pathlib import Path
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
 AGENT = re.compile(r"^[a-z0-9_-]{1,64}$")  # An agent's name: its folder, so a Python name (weather_news)
-BRAINS = ("rules", "qwen")  # Settings' Brain: simple rules, or the small Qwen model on this computer
+BRAINS = ("rules", "qwen", "own")  # Settings' Brain: simple rules, the small Qwen model, or your own model, on this computer
+MODEL_ID = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}/[\w.-]{1,96}$")  # A Hugging Face model: org/name
 STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it
 OLD_STARTS = {"on": "tray", "off": "manual"}  # Saved by 0.2.5
 
@@ -17,10 +18,12 @@ class Settings:
     slug: str = ""                   # The lipa page to talk to (lipa.live/{slug})
     voice: str = "female"            # or "male"
     brain: str = "rules"
+    own_model: str = ""               # Your own model for the brain: a Hugging Face model id (mlx-community/...)
     start_at_login: str = "tray"     # The desktop app starts by itself at login: quietly in the menu bar, with its window, or not
     agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
     off: list = field(default_factory=list)  # The agents switched off in Settings › Agents, by name; the rest are on
     agent_settings: dict = field(default_factory=dict)  # Each agent's own settings, {name: {key: value}}, checked by the agent
+    picks: dict = field(default_factory=dict)  # Which agent you picked when two were sure, by sentence (crew.Choices)
 
     # The store agents keep their settings in (lipa_core.Store); saved with the rest by whoever owns the file
     def get(self, agent: str, key: str) -> "str | None":
@@ -52,6 +55,13 @@ class Settings:
             raise ValueError("Agents switched off are a list of agent names")
         if brain not in BRAINS:
             raise ValueError(f"Brain is one of: {', '.join(BRAINS)}")
+        own = str(changes.get("own_model", self.own_model)).strip()
+        own = re.sub(r"^(?:https?://)?(?:www\.)?huggingface\.co/", "", own).split("?")[0].strip("/")  # A pasted link works too
+        own = "/".join(own.split("/")[:2])  # org/name, without /tree/main...
+        if own and not MODEL_ID.match(own):
+            raise ValueError("Your own model is a Hugging Face model id, like mlx-community/Qwen2.5-1.5B-Instruct-4bit")
+        if brain == "own" and not own:
+            raise ValueError("Enter a Hugging Face model first")
         start_at_login = changes.get("start_at_login", self.start_at_login)
         start_at_login = OLD_STARTS.get(start_at_login, start_at_login)
         if start_at_login not in STARTS:
@@ -65,6 +75,7 @@ class Settings:
         self.site, self.slug, self.voice = site, slug, voice
         self.off = sorted(set(off))
         self.brain = brain
+        self.own_model = own
         self.agent = agent if slug else ""
         self.start_at_login = start_at_login
 
@@ -85,6 +96,8 @@ class Settings:
             saved = {k: v for k, v in raw.items() if k in known}
         except (OSError, ValueError):
             raw, saved = {}, {}
+        if not isinstance(saved.get("picks"), dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in saved["picks"].items()):
+            saved.pop("picks", None)
         if not isinstance(saved.get("agent_settings"), dict) or not all(isinstance(v, dict) for v in saved["agent_settings"].values()):
             saved.pop("agent_settings", None)
         settings = cls(**saved)

@@ -6,7 +6,7 @@ Says the weather and reads the headlines. A user agent.
   (any city).
 - **News:** "What's the news?", "Read me the headlines", "Tech news", "Business news", "News from India".
 
-In **Settings › Agents › Weather and news**: your city, °C or °F, which news when you don't name one (top stories, world,
+In **Settings › Agents › Weather and news**: your city (New York until you change it), °C or °F, which news when you don't name one (top stories, world,
 India, UK, US) and how many headlines (3, 5 or 10). The last headlines it read are listed there too.
 
 It reaches only three sites (`network` in `SKILL.md`):

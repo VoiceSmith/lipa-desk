@@ -116,6 +116,48 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lines, [])  # A claim does nothing
 
 
+class ChoiceTests(unittest.IsolatedAsyncioTestCase):
+    def agents(self):
+        weather = Fake("weather_news", Claim("sure", Action("now"), "watch the weather today"))
+        youtube = Fake("youtube", Claim("sure", Action("play", "weather today"), "watch the weather today"))
+        return weather, youtube, [Fake("clock", Claim("no"), kind="system"), weather, youtube]
+
+    async def test_two_user_agents_sure_you_are_asked_and_your_pick_is_remembered(self):
+        saved = []
+        choices = crew.Choices(save=lambda: saved.append(1))
+        weather, youtube, agents = self.agents()
+        self.assertEqual(await crew.route("Watch the weather today.", agents, choices=choices),
+                         ("Should weather news or youtube do that?", "choosing"))
+        self.assertEqual((weather.done, youtube.done), ([], []))
+        self.assertEqual(await crew.route("Weather.", agents, choices=choices), ("weather_news did now", "weather_news"))
+        self.assertEqual((choices.picks, saved, youtube.told), ({"watch the weather today": "weather_news"}, [1], ["weather_news"]))
+        self.assertEqual(await crew.route("watch the weather today", agents, choices=choices), ("weather_news did now", "weather_news"))
+
+    async def test_first_or_second_and_anything_else_is_a_new_sentence(self):
+        choices = crew.Choices()
+        _, youtube, agents = self.agents()
+        await crew.route("Watch the weather today", agents, choices=choices)
+        self.assertEqual((await crew.route("the second one", agents, choices=choices))[1], "youtube")
+        choices = crew.Choices()
+        await crew.route("Watch the weather today", agents, choices=choices)
+        self.assertEqual((await crew.route("what time is it", agents, choices=choices))[1], "choosing")  # Not an answer: asked anew
+        self.assertIsNotNone(choices.pending)
+
+    async def test_too_late_to_answer(self):
+        clock = [0.0]
+        choices = crew.Choices(now=lambda: clock[0])
+        weather, _, agents = self.agents()
+        await crew.route("Watch the weather today", agents, choices=choices)
+        clock[0] = crew.ANSWER_WAIT + 1
+        self.assertEqual((await crew.route("weather", agents, choices=choices))[1], "choosing")
+        self.assertEqual(weather.done, [])
+
+    async def test_a_system_agent_sure_is_never_asked_about(self):
+        weather, youtube, agents = self.agents()
+        agents[0].answer = Claim("sure", Action("time"))
+        self.assertEqual(await crew.route("go", agents, choices=crew.Choices()), ("clock did time", "clock"))
+
+
 class ProcessTests(unittest.IsolatedAsyncioTestCase):
     """Real agent processes."""
 

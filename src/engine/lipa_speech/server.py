@@ -74,7 +74,7 @@ except metadata.PackageNotFoundError:  # Run from the source folder
 HTTP = web.AppKey("http", aiohttp.ClientSession)
 PASS_HEADERS = ("Content-Type", "Cache-Control", "Location", "ETag", "Last-Modified")
 HOME = "_"  # /ws/_ : the call from the app's home screen
-NO_PAGE_HELLO = "Hi! Ask me to play something on YouTube."
+NO_PAGE_HELLO = "Hi! What can I do for you?"
 OPENS = {"lipa": "https://lipa.live/?utm_source=desktop-app&utm_medium=app&utm_campaign=build-your-agent",
          "source": "https://github.com/lipalive/lipa-desk"}  # What the app's links open in the browser
 
@@ -112,12 +112,13 @@ class Loading:
 
 def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | None" = None, brain_for=None,
              loading: "Loading | None" = None, brains: "dict | None" = None,
-             agents: "list | None" = None, in_app: bool = False) -> web.Application:
+             agents: "list | None" = None, in_app: bool = False, remake=None) -> web.Application:
     brains = brains or {}  # The brains this computer can run (brain/make_brains), by their Settings name
     # Every agent in src/agents: in its own process (crew.Remote), or a lipa_core.Agent here (tests, run on its own)
     agents = [a if isinstance(a, (crew.Remote, crew.Local)) else
               crew.Local(a, on=lambda a=a: a.skills.name not in settings.off) for a in agents or []]
     system = {a.skills.name for a in agents if a.skills.kind == "system"}
+    choices = crew.Choices(settings.picks, save=lambda: settings.save(settings_path) if settings_path else None)
     greetings: dict[str, str] = {}
     loading = loading or Loading(ready=True)
     async def no_framing(request: web.Request, response: web.StreamResponse):
@@ -159,8 +160,11 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     def brain() -> dict:
         """Settings' Brain: simple rules, or Qwen, which downloads once when chosen and then understands instead."""
-        qwen = brains.get("qwen")
-        return {"chosen": settings.brain, "qwen": {**models.described("qwen", getattr(ear, "models", None)),
+        qwen, own = brains.get("qwen"), brains.get("own")
+        return {"chosen": settings.brain,
+                "own": {"model": settings.own_model, "name": own.name if own else "", "state": own.state if own else "off",
+                        "error": own.error if own else ""},
+                "qwen": {**models.described("qwen", getattr(ear, "models", None)),
                                                    "possible": qwen is not None,  # Apple Silicon Macs (mlx) for now
                                                    "state": qwen.state if qwen else "off", "error": qwen.error if qwen else ""}}
 
@@ -227,7 +231,7 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
 
     async def routed(text: str) -> "tuple[str | None, str]":
         """A sentence heard in a call, broadcast to the agents (crew.route); the brain chosen in Settings settles the maybes."""
-        return await crew.route(text, agents, brains.get(settings.brain, brains.get("rules")))
+        return await crew.route(text, agents, brains.get(settings.brain, brains.get("rules")), choices)
 
     async def agent_do(request: web.Request):
         """A button in an agent's widget: one of its tools, through the same checks as a voice command."""
@@ -272,13 +276,18 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             return web.json_response({"error": "Only this app can change its settings."}, status=403)
         try:
             changes = await request.json()
-            if "brain" in changes and changes["brain"] not in brains and changes["brain"] != "rules":
-                raise ValueError("Qwen runs on Macs with Apple Silicon for now.")
+            if changes.get("brain") in ("qwen", "own") and "qwen" not in brains:
+                raise ValueError("Models run on Macs with Apple Silicon for now.")
+            had = settings.own_model
             if isinstance(changes.get("off"), list) and system & set(changes["off"]):
                 raise ValueError("System agents are part of lipa desk and stay on.")
             settings.update(changes)
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
+        if settings.own_model != had and remake:  # Another model: a new brain for it, downloaded when it is used
+            brains.pop("own", None)
+            if settings.own_model:
+                brains["own"] = remake(settings.own_model)
         think()
         for a in agents:  # Switched on or off: each is told, so it keeps watch only while on
             a.switched()
@@ -385,7 +394,8 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
             slug = settings.slug
             if not slug:
-                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, routed).run()
+                can = lambda: [a.skills.title for a in agents if a.skills.kind == "system" or a.on()]
+                await Call(ws, ear, mouth, NoAgent(can), NO_PAGE_HELLO, settings.voice, routed).run()
                 return ws
         site = settings.site
         if (site, slug) not in greetings:
@@ -481,8 +491,10 @@ def main() -> None:
 
     if in_app:
         listen_to_app(tell)
-    brains = make_brains(cache / "models", [a.skills for a in agents])  # Settings' Brain: simple rules, or Qwen where it runs
-    app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app)
+    skills = [a.skills for a in agents]
+    brains = make_brains(cache / "models", skills, settings.own_model)  # Settings' Brain: rules, Qwen or your own, where they run
+    remake = lambda own: make_brains(cache / "models", skills, own).get("own")
+    app = make_app(ear, mouth, settings, path, loading=loading, agents=agents, brains=brains, in_app=in_app, remake=remake)
     holder["app"] = app
 
     async def load_later(app):

@@ -6,6 +6,8 @@ icon: 🌤️
 kind: user
 description: Says the weather now and tomorrow, for your city or any city, and reads the top headlines from BBC News.
 network: geocoding-api.open-meteo.com, api.open-meteo.com, feeds.bbci.co.uk
+cues: weather, rain, snow, forecast, temperature, news, headline
+model: now, tomorrow, headlines
 ---
 
 # Weather and news
@@ -32,6 +34,9 @@ Checked by the tests against its Simple rules.
 - "What's the weather tomorrow?" → tomorrow()
 - "Will it rain tomorrow in London?" → tomorrow(london)
 - "Weather forecast for tomorrow" → tomorrow()
+- "Watch the weather today" → now()
+- "Whats the weather in Paris" → now(paris)
+- "What the temperature outside" → now()
 - "What's the weather like at your cafe?" → none
 - "Do you deliver when it rains?" → none
 - "What's the news?" → headlines()
@@ -43,5 +48,7 @@ Checked by the tests against its Simple rules.
 - "News from India" → headlines(india)
 - "World news" → headlines(world)
 - "Sports news" → headlines(sport)
+- "Whats the news today" → headlines()
+- "Give me the latest from the BBC" → headlines() (model)
 - "Any news about my order?" → none
 - "Is there news on the new menu?" → none

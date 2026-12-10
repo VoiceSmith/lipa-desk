@@ -20,9 +20,12 @@ class Qwen:
 
     name, MODEL = "Qwen2.5 0.5B", "qwen"  # models/models.json
 
-    def __init__(self, models: Path, skills: "list[Skills]"):
+    def __init__(self, models: Path, skills: "list[Skills]", repo: str = ""):
+        """repo: your own model instead, a Hugging Face model id in MLX form (mlx-community/...)."""
         self.models, self.skills, self.model, self.lock = models, skills, None, asyncio.Lock()
-        self.state, self.error = "off", ""
+        self.state, self.error, self.repo = "off", "", repo
+        if repo:
+            self.name = repo.split("/")[-1]
 
     async def prepare(self) -> bool:
         """Downloads the model the first time and loads it; True once it is ready."""
@@ -39,7 +42,16 @@ class Qwen:
 
     def load(self) -> None:
         from mlx_lm import load  # The [smart] extra
-        self.model = load(str(fetch("qwen", self.models)))  # models/models.json
+        self.model = load(str(self.own_folder() if self.repo else fetch("qwen", self.models)))  # models/models.json
+
+    def own_folder(self) -> Path:
+        """Your own model's folder, downloading it from Hugging Face the first time."""
+        folder = self.models / "own" / self.repo.replace("/", "--")
+        if not (folder / ".complete").exists():
+            from huggingface_hub import snapshot_download  # Comes with mlx-lm
+            snapshot_download(self.repo, local_dir=str(folder))
+            (folder / ".complete").touch()
+        return folder
 
     def ask(self, prompt: str) -> str:
         from mlx_lm import generate

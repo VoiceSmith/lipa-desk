@@ -29,7 +29,7 @@ NAMES = {"top": "top", "world": "world", "india": "India", "uk": "UK", "us": "US
 class WeatherNews(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")
     RULES = understand
-    SETTINGS = {"city": "",                                         # Your city: free text, set in its settings page
+    SETTINGS = {"city": "New York",                                 # Your city: free text, set in its settings page
                 "units": ("celsius", "fahrenheit"),
                 "edition": ("top", "world", "india", "uk", "us"),  # Which news, when none is named
                 "count": ("5", "3", "10")}                         # How many headlines

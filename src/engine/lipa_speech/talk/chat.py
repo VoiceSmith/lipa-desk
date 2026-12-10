@@ -1,5 +1,6 @@
 """A connected lipa agent: its public text chat on lipa.live (POST /api/chat/{slug}), streamed."""
-from typing import AsyncIterator
+import re
+from typing import AsyncIterator, Callable
 
 import aiohttp
 
@@ -17,8 +18,27 @@ class LipaChat:
                 yield piece.decode("utf-8", errors="ignore")
 
 
+THANKS = re.compile(r"\b(?:thanks?|thank you|thankyou|cheers|appreciate it)\b", re.I)
+HELLO = re.compile(r"^\W*(?:hi|hello|hey|good (?:morning|afternoon|evening))\b", re.I)
+BYE = re.compile(r"\b(?:bye|goodbye|good night|see you|that's all|that is all|nothing else)\b", re.I)
+
+
 class NoAgent:
-    """The app's own Tap to talk before a lipa page is set: YouTube still works; anything else gets told how to reach an agent."""
+    """The app's own Tap to talk before a lipa page is set: the agents still work; this answers the rest, kindly: thanks,
+    hello and bye, and otherwise what it can do. can: the titles of the agents that are on."""
+
+    def __init__(self, can: "Callable[[], list[str]]" = lambda: []):
+        self.can = can
 
     async def reply(self, messages: "list[dict]") -> AsyncIterator[str]:
-        yield "I can play things on YouTube for you."
+        said = messages[-1]["text"] if messages else ""
+        if BYE.search(said):
+            yield "Bye! Talk soon."
+        elif THANKS.search(said):
+            yield "My pleasure! What else can I do for you?"
+        elif HELLO.search(said):
+            yield "Hi! What can I do for you?"
+        else:
+            can = [t[0].lower() + t[1:] for t in self.can()]
+            listed = f"Here's what I can do: {'; '.join(can)}. " if can else ""
+            yield f"{listed}Connect your lipa page in Settings to ask anything else."

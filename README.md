@@ -50,13 +50,11 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 
 ## Download
 
-Latest installers: **0.2.3** · latest source: **0.2.16** ([all releases](https://github.com/lipalive/lipa-desk/releases)).
+**Installers are coming soon.** Until the first release is published, run lipa desk from source ([Develop](#develop)).
+Latest source: **0.2.17**.
 
-| Computer | Download |
-|---|---|
-| Mac with Apple Silicon (M1 or newer) | [lipa.live.desktop_0.2.3_aarch64.dmg](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg), or one line in Terminal ([below](#mac)) |
-| Windows 10 or 11 | [lipa.live.desktop_0.2.3_x64-setup.exe](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe) (or the [.msi](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64_en-US.msi)) |
-| Linux | [lipa.live.desktop_0.2.3_amd64.AppImage](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_amd64.AppImage) |
+Once it's out, the installers for Mac (Apple Silicon), Windows 10 or 11 and Linux will be on the
+[releases page](https://github.com/lipalive/lipa-desk/releases/latest).
 
 ## Install
 
@@ -70,10 +68,10 @@ Two ways, the same app.
 curl -fsSL https://raw.githubusercontent.com/lipalive/lipa-desk/main/install.sh | sh
 ```
 
-It downloads the latest `.dmg`, puts the app in Applications and opens it.
+It downloads the latest `.dmg`, puts the app in Applications and opens it. (Until a release is published it says so.)
 
 **Option B: the .dmg**
-1. Download the [.dmg](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_aarch64.dmg),
+1. Download the `.dmg` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest),
    open it, and drag the app into **Applications**.
 2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
    Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
@@ -83,12 +81,13 @@ Either way, allow the microphone when the app asks.
 
 ### Windows
 
-1. Download and run the [setup .exe](https://github.com/lipalive/lipa-desk/releases/download/v0.2.3/lipa.live.desktop_0.2.3_x64-setup.exe).
+1. Download and run the setup `.exe` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest).
 2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
 
 ### Linux
 
-- AppImage: `chmod +x lipa.live.desktop_0.2.3_amd64.AppImage`, then run it.
+- Download the `.AppImage` from the [latest release](https://github.com/lipalive/lipa-desk/releases/latest), make it
+  runnable (`chmod +x` on it), then run it.
 
 ### Update or remove
 
@@ -150,8 +149,8 @@ and starts it again; when lipa desk goes, its agents go with it.
 
 Every sentence heard is **broadcast** to every agent that is on. Each answers at once from its own rules, doing nothing yet:
 *sure* (its rules know it), *maybe* (only its cue words matched), *no*, or *hold* (YouTube while music plays: the mic is its
-own, so the song's words reach nobody, except a system agent sure of a plain question like "What time is it?"). One sure agent does it and the others are told. A tie goes to a system agent, then
-the first. Only maybes: Qwen is asked **once**, with every maybe agent's tools in one prompt (`youtube.play`, ...), and the
+own, so the song's words reach nobody, except a system agent sure of a plain question like "What time is it?"). One sure agent does it and the others are told. A tie goes to a system agent; two
+user agents sure, and you are asked which ("Weather news or YouTube?"): your pick is remembered for that sentence. Only maybes: Qwen is asked **once**, with every maybe agent's tools in one prompt (`youtube.play`, ...), and the
 one it names does it. Nobody: your lipa agent answers.
 
 Its screen is its own, in `ui/`, all optional, written in plain HTML and CSS:

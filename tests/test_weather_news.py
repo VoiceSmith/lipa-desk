@@ -1,6 +1,5 @@
 import asyncio
 import json
-import re
 import unittest
 from pathlib import Path
 
@@ -12,13 +11,10 @@ AGENTS = Path(__file__).parent.parent / "src" / "agents" / "user"
 
 
 def examples_hold(test, cls):
-    for said, want in re.findall(r'^- "(.+)" → (.+)$', (AGENTS / "weather_news" / "SKILL.md").read_text(), re.M):
-        got = cls.skills.rules(said)
-        if want == "none":
-            test.assertIsNone(got, said)
-        else:
-            kind, _, target = want.rstrip(")").partition("(")
-            test.assertEqual(got, Action(kind, target), said)
+    """Every example in its SKILL.md, against its Simple rules; (model) ones are for Qwen only."""
+    for e in cls.skills.examples:
+        if not e.model_only:
+            test.assertEqual(cls.skills.rules(e.said), e.action, e.said)
 
 
 def faked(agent, pages):
@@ -54,8 +50,10 @@ class WeatherTests(unittest.TestCase):
         self.assertIn("name=Pune", asked[0])
         self.assertIn("temperature_unit=celsius", asked[1])
 
-    def test_a_city_named_and_none_set(self):
+    def test_new_york_until_you_choose_and_a_city_named(self):
         w = Weather(settings=Memory())
+        self.assertEqual(w.setting("city"), "New York")
+        w.set_setting("city", "")
         asked = faked(w, WEATHER)
         self.assertIn("Which city?", asyncio.run(w.handle("What's the weather?")))
         self.assertEqual(asked, [])

@@ -10,7 +10,7 @@ WAKE = re.compile(r"^\W*(?:hey\s+|ok\s+|okay\s+)?lipa\b[\s,.!:]*", re.I)  # "Lip
 
 def clean(text: str) -> str:
     t = POLITE.sub("", text.strip().lower()).strip(" .!?,")
-    return re.sub(r"\s+(?:please|for me|now)$", "", t)
+    return re.sub(r"\s+(?:please|for me|right now|now)$", "", t)  # "right now" whole: not "...the time right"
 
 
 

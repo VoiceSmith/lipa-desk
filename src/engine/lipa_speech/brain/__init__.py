@@ -3,6 +3,7 @@ the agents knowing (Settings: Brain). A brain knows no agent's words itself: the
 
   rules  simple rules (rules.py): instant, always ready, the default
   qwen   the rules first, then the small Qwen model (qwen.py) for what they miss; downloads once when chosen
+  own    the same with your own model from Hugging Face (an MLX one), set in Settings
 """
 from pathlib import Path
 
@@ -36,10 +37,12 @@ class RulesThenModel:
         return await self.model.choose(text, skills)
 
 
-def make_brains(models: Path, skills: "list[Skills]") -> dict:
-    """Every brain this computer can run, by its Settings name, taught by the agents' skills."""
+def make_brains(models: Path, skills: "list[Skills]", own: str = "") -> dict:
+    """Every brain this computer can run, by its Settings name, taught by the agents' skills. own: your own model's id."""
     rules = Rules(skills)
     brains = {"rules": rules}
     if qwen.available():  # Apple Silicon (mlx)
         brains["qwen"] = RulesThenModel(rules, qwen.Qwen(models, skills))
+        if own:
+            brains["own"] = RulesThenModel(rules, qwen.Qwen(models, skills, repo=own))
     return brains
