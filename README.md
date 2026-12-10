@@ -1,8 +1,8 @@
 # lipa desk
 
 lipa desk is a free, open-source voice agent for your computer (Mac, Windows and Linux). Talk to it, and it does everyday
-things itself, like playing a song or telling the time, with small models that run on your own machine. Connect your
-[lipa](https://lipa.live) page, and everything else goes to your lipa agent.
+things itself, like playing a song, telling a story or telling the time or date, with small models that run on your own
+machine. Connect your [lipa](https://lipa.live) page, and everything else goes to your lipa agent.
 
 ## Why a desktop agent
 
@@ -10,19 +10,21 @@ Most of what we ask a computer every day is small: play a song, tell the time, p
 need a subscription or a giant model in the cloud. lipa desk is a voice agent that lives on your computer:
 
 - **Small on purpose.** Simple rules and a tiny model (Qwen2.5 0.5B) run on your own machine: instant, private, free.
-- **Everyday first.** It does the frequent, simple things itself. Questions for your business still reach your lipa agent.
+- **Everyday first.** It does the frequent, simple things itself.
 - **Grows with agents.** Every skill is an agent: add one, switch it off, or write your own.
 
 The idea: a desktop that does the small things when you ask, with agents anyone can write, so nobody pays for a simple
 agent again.
 
-How it works: the listening and the speaking happen on your computer, in English. An agent on your computer does what it
-knows ("play lo-fi jazz", "what time is it?"); the rest is answered by your lipa agent.
+How it works: the listening and the speaking happen on your computer, in English, and an agent on your computer does what
+you ask ("play lo-fi jazz", "what time is it?").
 
 ```
-you speak -> speech to text (here) -> an agent here knows it?  yes -> it does it (YouTube, Clock, yours...)
-                                                               no  -> your lipa agent (lipa.live chat) -> text to speech (here) -> you hear the answer
+you speak -> speech to text (here) -> an agent here does it (YouTube, Clock, yours...) -> text to speech (here) -> you hear it
 ```
+
+**Connected to lipa.live:** connect your lipa page, and anything no agent here knows goes to your lipa agent; you hear its
+answer, spoken here.
 
 ## Agents
 
@@ -34,15 +36,19 @@ Everything you say is offered to every agent at once; the one that knows it answ
 Each agent runs in its own process, reaches only the sites it lists, and can't take lipa desk down with it.
 
 **Add your own:** a folder in `src/agents/user/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
-(one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent). System agents
-are lipa desk's own: an agent can't make itself one.
+(one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent).
+
+**System agents need extra care.** They can't be switched off and still answer while music plays, so a mistake in one
+reaches everyone: build one to answer only plain, whole questions, so a song's words never set it off. Guardrails: only
+agents lipa desk ships can be system agents (no agent can make itself one), and like every agent they run in their own
+process and reach only the sites they list.
 
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Download
 
-Latest version: **0.2.3** ([all releases](https://github.com/VoiceSmith/lipa-desk/releases)).
+Latest installers: **0.2.3** · latest source: **0.2.12** ([all releases](https://github.com/VoiceSmith/lipa-desk/releases)).
 
 | Computer | Download |
 |---|---|
