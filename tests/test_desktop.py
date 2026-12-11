@@ -436,6 +436,50 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m for m in sent if isinstance(m, tuple)],
                          [("said", ["It's 3:05 PM."]), ("said", ["Opening YouTube."]), ("asked the lipa agent", "What time do you open?")])
 
+    async def test_with_the_mic_always_on_it_waits_for_its_name_then_answers_until_told_off(self):
+        from agents.system.clock import Clock
+        from datetime import datetime
+        from lipa_speech.talk.call import Call
+        sent = []
+
+        class Socket:
+            closed = False
+
+            async def send_json(self, m):
+                sent.append(m)
+
+        from lipa_speech import crew
+        agents = [crew.Local(Desktop(open_url=self.opened.append)), crew.Local(Clock(now=lambda: datetime(2026, 12, 8, 15, 5)))]
+        call = Call(Socket(), FakeEar(), FakeMouth(), self.brain, "Hi", route=lambda text: crew.route(text, agents), wake="Nova")
+        call.say_all = lambda texts: asyncio.sleep(0, sent.append(("said", texts)))
+        call.answer = lambda: asyncio.sleep(0, sent.append(("asked the lipa agent", call.history[-1]["text"])))
+        try:
+            for words in ("What time is it?", "Lipa, open YouTube", "Nova, what time is it?", "Open YouTube",
+                          "Do you deliver?", "Nova off.", "What time is it?", "Hey Nova", "What time is it?"):
+                FakeEar.hear = lambda self, audio, hint="", w=words: w
+                await call.heard(b"")
+                await asyncio.sleep(0)
+        finally:
+            FakeEar.hear = lambda self, audio: "is the paneer tikka spicy"
+            call.dozing.cancel()
+        self.assertEqual([m for m in sent if isinstance(m, tuple)],
+                         [("said", ["It's 3:05 PM."]), ("said", ["Opening YouTube."]), ("asked the lipa agent", "Do you deliver?"),
+                          ("said", ["Okay. Say Nova when you need me."]), ("said", ["Yes?"]), ("said", ["It's 3:05 PM."])])
+        self.assertEqual([m["content"] for m in sent if isinstance(m, dict) and m["type"] == "status"],
+                         ["awake", "asleep", "awake"])
+        self.assertNotIn("Lipa, open YouTube", str(sent))  # Asleep, its words are dropped, not shown
+
+    def test_the_wake_word_is_yours_to_name(self):
+        s = Settings()
+        self.assertEqual((s.listen, s.wake_word), ("tap", "Lipa"))
+        s.update({"listen": "wake", "wake_word": "  Hey   Nova "})
+        self.assertEqual((s.listen, s.wake_word), ("wake", "Hey Nova"))
+        for bad in ("", "x", "R2D2", "one two three", "a" * 21):
+            with self.assertRaises(ValueError):
+                s.update({"wake_word": bad})
+        with self.assertRaises(ValueError):
+            s.update({"listen": "always"})
+
     async def test_a_desktop_command_in_a_call_is_done_here_not_sent_to_the_agent(self):
         FakeEar.hear = lambda self, audio: "Open YouTube."
         try:

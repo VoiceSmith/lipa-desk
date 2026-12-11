@@ -10,6 +10,8 @@ import time
 
 from aiohttp import web
 
+from lipa_core.words import wake_word
+
 from ..ports import Chat, Ear, Mouth
 from ..voice.turns import Turns, pcm16_to_float
 
@@ -17,6 +19,11 @@ LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 URL = re.compile(r"https?://\S+")
 MARKS = re.compile(r"[*_#`~>|]+")
 SORRY = "Sorry, I couldn't answer that. Could you say it again?"
+# Listening for "Lipa" (Settings › Listen): asleep, every sentence is dropped until one begins with "Lipa"; then awake, as a call
+# you tapped, until "Lipa off" or two minutes with nothing for it
+OFF = re.compile(r"^(?:off|stop listening|go to sleep|sleep)\W*$", re.I)
+AWAKE_FOR = 120  # Seconds awake after the last thing it heard for it
+YES, ASLEEP = "Yes?", "Okay. Say {} when you need me."
 ENDED = "\x04"  # lipa.live's chat ends its reply with this when the visitor has finished (src/agent/ending.ts): hang up
 
 
@@ -36,8 +43,12 @@ def next_piece(text: str, first: bool) -> str:
 
 class Call:
     def __init__(self, ws: web.WebSocketResponse, ear: Ear, mouth: Mouth, chat: Chat, greeting: str, voice: str = "female",
-                 route=None):
+                 route=None, wake: str = ""):
         self.ws, self.ear, self.mouth, self.chat = ws, ear, mouth, chat
+        self.wake = wake_word(wake) if wake else None  # Listening for its wake word ("Lipa", or yours): no greeting; asleep
+        self.word = wake                                 # until it's said, awake until "Lipa off" or AWAKE_FOR
+        self.awake_until = 0.0
+        self.dozing = None  # Tells the page when it falls asleep again
         self.route = route  # A sentence -> (what an agent said, which), broadcast to the agents (crew.route); None: no agents
         self.greeting, self.voice = greeting, voice
         self.turns = Turns()
@@ -52,19 +63,21 @@ class Call:
 
     async def run(self) -> None:
         await self.send({"type": "status", "content": "connected"})
-        self.answering = asyncio.create_task(self.say_all([self.greeting]))
+        if not self.wake:
+            self.answering = asyncio.create_task(self.say_all([self.greeting]))
         async for msg in self.ws:
             if msg.type == web.WSMsgType.BINARY:
                 await self.listen(msg.data)
             elif msg.type == web.WSMsgType.TEXT and '"stop"' in msg.data:
                 break
-        if self.answering:
-            self.answering.cancel()
+        for task in (self.answering, self.dozing):
+            if task:
+                task.cancel()
 
     async def listen(self, pcm: bytes) -> None:
         was = self.turns.talking
         utterance = self.turns.feed(pcm16_to_float(pcm))
-        if self.turns.talking and not was and self.answering and not self.answering.done():
+        if self.turns.talking and not was and self.awake() and self.answering and not self.answering.done():
             self.answering.cancel()  # They spoke over the answer: stop it
             await self.send({"type": "interrupted"})
         if utterance is not None:
@@ -72,10 +85,21 @@ class Call:
 
     async def heard(self, utterance) -> None:
         async with self.hearing:
-            text = await asyncio.to_thread(self.ear.hear, utterance)
+            text = await asyncio.to_thread(self.ear.hear, utterance, hint=f"Talking to {self.word}.") if self.wake else \
+                await asyncio.to_thread(self.ear.hear, utterance)
         if not text:
             return
-        done, by = await self.route(text) if self.route else (None, "")  # "": one holding the mic (music playing): ignored
+        woke = self.wake.match(text) if self.wake else None
+        if self.wake:
+            rest = text[woke.end():].strip() if woke else text
+            if not self.awake() and not woke:  # Asleep, and not for lipa desk: dropped here, not shown, logged or sent
+                return
+            if woke and (not rest or OFF.match(rest)):  # "Lipa": yes?  "Lipa off": asleep again
+                await self.sleep(bool(rest))
+                return
+            await self.stay_awake()
+        said = f"Lipa, {text[woke.end():]}" if woke else text  # Agents hear your own wake word as "Lipa" (WAKE)
+        done, by = await self.route(said) if self.route else (None, "")  # "": one holding the mic (music playing): ignored
         print(f"heard: {text!r} -> {'ignored, ' + by + ' holds the mic' if done == '' else by or 'the lipa agent'}", flush=True)
         if done == "":  # The song playing, heard by the microphone: not words for anyone
             return
@@ -86,8 +110,39 @@ class Call:
         if done:  # An agent's ("open YouTube", "what time is it"): done here, said back, not part of the conversation with the agent
             self.answering = asyncio.create_task(self.say_all([done]))
             return
-        self.history.append({"role": "user", "text": text})
+        self.history.append({"role": "user", "text": text[woke.end():] if woke else text})  # Your lipa agent: without "Lipa,"
         self.answering = asyncio.create_task(self.answer())
+
+    def awake(self) -> bool:
+        """Every sentence is for it: a call you tapped, or listening for "Lipa" once it was said."""
+        return not self.wake or time.monotonic() < self.awake_until
+
+    async def stay_awake(self) -> None:
+        """Awake for AWAKE_FOR more seconds; the page is told when it wakes and when it falls asleep."""
+        if not self.awake():
+            await self.send({"type": "status", "content": "awake"})
+        self.awake_until = time.monotonic() + AWAKE_FOR
+        if self.dozing:
+            self.dozing.cancel()
+        self.dozing = asyncio.create_task(self.doze())
+
+    async def doze(self) -> None:
+        await asyncio.sleep(AWAKE_FOR)
+        await self.send({"type": "status", "content": "asleep"})
+
+    async def sleep(self, off: bool) -> None:
+        """ "Lipa" alone wakes it with a "Yes?"; "Lipa off" puts it back to sleep."""
+        if self.answering and not self.answering.done():
+            self.answering.cancel()
+            await self.send({"type": "interrupted"})
+        if off:
+            self.awake_until = 0.0
+            if self.dozing:
+                self.dozing.cancel()
+            await self.send({"type": "status", "content": "asleep"})
+        else:
+            await self.stay_awake()
+        self.answering = asyncio.create_task(self.say_all([ASLEEP.format(self.word) if off else YES]))
 
     async def answer(self) -> None:
         """Reads the chat's answer and voices it side by side: a sentence is spoken while the next one is still being written."""

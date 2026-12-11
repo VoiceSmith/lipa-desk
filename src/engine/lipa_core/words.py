@@ -5,7 +5,15 @@ import re
 POLITE = re.compile(r"^(?:(?:hey|hi|ok|okay)\s+lipa\b[,!]?\s*)?(?:(?:ok|okay|alright|all right|now|so|hey)\b[,!]?\s+)?"
                     r"(?:(?:please|can you|could you|would you|will you|would you mind|"
                     r"i want to|i'd like to|i would like to|let's|lets)\s+)*", re.I)
-WAKE = re.compile(r"^\W*(?:hey\s+|ok\s+|okay\s+)?lipa\b[\s,.!:]*", re.I)  # "Lipa, what time do you open?" while music plays
+
+
+def wake_word(word: str = "lipa") -> "re.Pattern":
+    """ "Lipa, ...", "Hey Lipa ...": the wake word at the start of what was heard. Another word, set in Settings, works the same."""
+    name = r"\s+".join(map(re.escape, word.split()))
+    return re.compile(rf"^\W*(?:hey\s+|ok\s+|okay\s+)?{name}\b[\s,.!:]*", re.I)
+
+
+WAKE = wake_word()  # "Lipa, what time do you open?" while music plays (agents check it; the call swaps your own word for it)
 
 
 def clean(text: str) -> str:

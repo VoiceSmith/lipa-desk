@@ -113,6 +113,11 @@ the menu bar (tray) and delete the app; its speech models and settings are in `~
 
 It lives in the menu bar (tray): closing the window keeps it there; Quit stops it.
 
+**Microphone always on** (Settings › Microphone, off by default): from the start it listens for its name, "Lipa" or
+one you choose. Until you say it, what it hears is dropped on your computer: not acted on, shown, kept or sent. Say
+"Lipa" (or "Lipa, what time is it?") and it answers like a call you tapped; "Lipa off", or two quiet minutes, puts it
+back to waiting. The menu bar shows a dot while it listens, and Stop listening there turns the microphone off.
+
 ## How it's organised
 
 ```

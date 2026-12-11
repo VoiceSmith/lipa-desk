@@ -10,6 +10,7 @@ BRAINS = ("rules", "qwen", "gemma", "own")  # Settings' Brain: simple rules, a s
 MODEL_ID = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}/[\w.-]{1,96}$")  # A Hugging Face model: org/name
 STARTS = ("tray", "window", "manual")  # When I log in, in the menu bar / with the window open / only when I open it
 OLD_STARTS = {"on": "tray", "off": "manual"}  # Saved by 0.2.5
+LISTENS = ("tap", "wake")  # The microphone: only when you tap it / from the start, for sentences that begin with "Lipa"
 
 
 @dataclass
@@ -21,6 +22,8 @@ class Settings:
     own_model: str = ""               # Your own model for the brain: a Hugging Face model id (mlx-community/...)
     runner: str = "mlx"               # How models run on a Mac: mlx (Apple's, fastest) or gguf (llama.cpp, as on Windows)
     start_at_login: str = "tray"     # The desktop app starts by itself at login: quietly in the menu bar, with its window, or not
+    wake_word: str = "Lipa"          # What wakes it while the microphone is always on (and what agents hear as "Lipa")
+    listen: str = "tap"              # tap: the mic is on only after you tap it; wake: on from the start, for "Lipa, ..." only
     agent: str = ""                  # The connected page's assistant name, as lipa's dashboard sent it ("" before one connects)
     off: list = field(default_factory=list)  # The agents switched off in Settings › Agents, by name; the rest are on
     agent_settings: dict = field(default_factory=dict)  # Each agent's own settings, {name: {key: value}}, checked by the agent
@@ -80,6 +83,12 @@ class Settings:
         start_at_login = OLD_STARTS.get(start_at_login, start_at_login)
         if start_at_login not in STARTS:
             raise ValueError(f"Start is one of: {', '.join(STARTS)}")
+        wake = " ".join(str(changes.get("wake_word", self.wake_word)).split())
+        if not 2 <= len(wake) <= 20 or not re.match(r"^[^\W\d_]+(?: [^\W\d_]+)?$", wake):  # Letters, any language
+            raise ValueError("The wake word is one or two words, letters only, like Lipa or Hey Nova")
+        listen = changes.get("listen", self.listen)
+        if listen not in LISTENS:
+            raise ValueError(f"Listen is one of: {', '.join(LISTENS)}")
         if not re.match(r"^https?://[\w.-]+(:\d+)?$", site):
             raise ValueError("The lipa site should look like https://lipa.live")
         if slug and not SLUG.match(slug):
@@ -93,6 +102,8 @@ class Settings:
         self.runner = runner
         self.agent = agent if slug else ""
         self.start_at_login = start_at_login
+        self.listen = listen
+        self.wake_word = wake
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -43,6 +43,9 @@
   .mic svg { width: 34px; height: 34px; }
   .mic.on { background: #dc2626; box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); animation: ring 1.4s ease-out infinite; }
   .mic.speaking { transform: scale(1.06); }
+  .mic.on.asleep { background: #16a34a; box-shadow: 0 0 0 0 rgba(22, 163, 74, .45); animation: wait 2.4s ease-out infinite; }
+  /* Mic on, waiting for its name: green and slow, not the red of a call */
+  @keyframes wait { to { box-shadow: 0 0 0 16px rgba(22, 163, 74, 0); } }
   @keyframes ring { to { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); } }
   .mic-label { font-weight: 600; }
   .lines { margin-top: 12px; text-align: left; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -180,6 +183,16 @@
           <option value="tray">On system start</option>
           <option value="manual">Manually</option>
         </select>
+        <label for="listen">Microphone</label>
+        <select id="listen" data-save="listen">
+          <option value="tap">On when I tap it</option>
+          <option value="wake">Always on, wakes on its name</option>
+        </select>
+        <div id="wakeRow" hidden>
+          <label for="wakeWord">Its name</label>
+          <input id="wakeWord" data-save="wake_word" maxlength="20" placeholder="Lipa" autocomplete="off">
+          <small class="muted">Say it to start, and “<span class="wakeName">Lipa</span> off” to stop. Nothing is kept or sent until you say it.</small>
+        </div>
       </div>
       <div class="msg" id="savedTalk" style="margin-top:8px"></div>
     </div>
@@ -316,18 +329,22 @@ async function look() {
   }
   if (!document.activeElement?.dataset?.save) {  // Also changed by voice
     $('voice').value = s.voice; $('atLogin').value = s.start_at_login === 'manual' ? 'manual' : 'tray';  // Default: on system start
+    $('listen').value = s.listen || 'tap'; $('wakeWord').value = s.wake_word || 'Lipa';
   }
   $('version').textContent = s.version;
   const failed = s.step.startsWith("Couldn't");
   $('dot').className = 'dot' + (s.ready ? ' ok' : failed ? ' bad' : '');
-  $('state').innerHTML = s.ready ? 'Ready' : `${s.step || 'Starting'}…` + (s.first_time ? ' <small>The first time it downloads about 0.6 GB.</small>' : '');
-  if (failed) $('state').textContent = s.step;
+  showState();
   $('mic').disabled = !s.ready;
   if (!call) $('micLabel').textContent = !s.ready ? 'Tap to talk' : s.slug ? `Tap to talk to ${who(s)}` : 'Tap to talk · ask anything';
   $('connected').hidden = !s.slug;
   $('agentName').textContent = who(s);
   if (talks !== null && s.talks > talks) window.lipaTalk();  // Also when this screen is open in a browser, not the app
   talks = s.talks;
+  $('wakeRow').hidden = s.listen !== 'wake';
+  document.querySelectorAll('.wakeName').forEach(e => { e.textContent = name(); });
+  if (call?.wake && (s.listen !== 'wake' || call.word !== name())) hangUp();  // Set back to "On when I tap it", or renamed: again, by its new name
+  else window.lipaListen();
   $('pageLink').hidden = !s.slug;
 }
 
@@ -339,8 +356,26 @@ $('disconnect').onclick = async () => {  // Back to YouTube only; connect again 
 };
 
 // --- Tap to talk: the microphone to the engine (16 kHz, 16-bit), its voice back; the same call the lipa page makes ---
-let call = null, asked = 0;
-$('mic').onclick = () => (call ? hangUp() : talk());
+let call = null, asked = 0, starting = false;
+$('mic').onclick = () => {
+  if (!call) return talk();
+  if (call.wake) stopped = true;  // You stopped listening for "Lipa": it stays off until you tap again or the app starts again
+  hangUp();
+};
+
+// Microphone "Always on, wakes on Lipa": a call that drops everything until "Lipa", then answers like a tapped one until
+// "Lipa off" or two quiet minutes (the engine decides). Started when the app starts (it calls this) and after any other call.
+let stopped = false;
+const name = () => current?.wake_word || 'Lipa';  // Its wake word, from Settings
+const inApp = new URLSearchParams(location.search).has('app');  // Only the app's window keeps the mic on, not a browser tab
+window.lipaListen = (force) => {
+  if (call || starting || !current?.ready) return;
+  if (!force && (stopped || current.listen !== 'wake' || !inApp)) return;
+  stopped = false;
+  talk(true);
+};
+window.lipaReady = async () => { await look(); window.lipaListen(); };  // The app, once the engine is ready
+window.lipaStopListening = () => { if (call?.wake) { stopped = true; hangUp(); } };  // The menu bar's "Stop listening"
 
 // lipa's "Talk now": to the Talk tab and start a call (the app calls this; the count above does in a browser). Once, not twice.
 window.lipaTalk = () => {
@@ -350,21 +385,27 @@ window.lipaTalk = () => {
   talk();
 };
 
-async function talk() {
+async function talk(wake = false) {
+  if (call?.wake) hangUp();  // A tap while listening for "Lipa": a call of its own
   const ctx = new AudioContext();
+  ctx.resume();  // Started by the app rather than a tap, it may begin paused
   let mic;
+  starting = true;
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   } catch {
     ctx.close();
     $('micLabel').textContent = 'Allow the microphone for lipa desk, then tap again';
+    stopped = true;
     return;
+  } finally {
+    starting = false;
   }
-  const ws = new WebSocket(`ws://${location.host}/ws/_`);
+  const ws = new WebSocket(`ws://${location.host}/ws/_${wake ? '?wake=1' : ''}`);
   ws.binaryType = 'arraybuffer';
   const source = ctx.createMediaStreamSource(mic), proc = ctx.createScriptProcessor(4096, 1, 1);
   source.connect(proc); proc.connect(ctx.destination);
-  call = { ctx, mic, ws, proc, next: 0, playing: new Set() };
+  call = { ctx, mic, ws, proc, next: 0, playing: new Set(), wake, word: name() };
   $('mic').classList.add('on');
   $('micLabel').textContent = 'Connecting…';
   $('lines').innerHTML = '';
@@ -382,7 +423,14 @@ async function talk() {
 let lastRole = null;
 function heard(m) {
   if (!call) return;
-  if (m.type === 'status') $('micLabel').textContent = 'Listening… tap to stop';
+  if (m.type === 'status') {
+    const awake = !call.wake || m.content === 'awake';
+    $('micLabel').textContent = awake ? (call.wake ? `Listening… say “${call.word} off” when done` : 'Listening… tap to stop')
+      : `Say “${call.word}” to talk · tap to stop listening`;
+    $('mic').classList.toggle('asleep', !awake);
+    call.awake = awake;
+    showState();
+  }
   if (m.type === 'error') { $('micLabel').textContent = m.message; hangUp(true); }
   if (m.type === 'transcript') {
     const box = $('lines');
@@ -397,6 +445,15 @@ function heard(m) {
   if (m.type === 'audio') play(m.data, m.rate);
   if (m.type === 'interrupted') { call.playing.forEach(s => s.stop()); call.playing.clear(); call.next = 0; }
   if (m.type === 'control' && m.action === 'end_call') setTimeout(() => hangUp(), 500);
+}
+
+// The heading over the mic: getting ready, Ready, or what the always-on microphone is doing
+function showState() {
+  const s = current;
+  if (!s) return;
+  if (s.step.startsWith("Couldn't")) { $('state').textContent = s.step; return; }
+  $('state').innerHTML = !s.ready ? `${s.step || 'Starting'}…` + (s.first_time ? ' <small>The first time it downloads about 0.6 GB.</small>' : '')
+    : call?.wake ? (call.awake ? 'Listening' : `Ready · waiting for “${esc(call.word)}”`) : 'Ready';
 }
 
 function play(b64, rate) {
@@ -420,9 +477,10 @@ function hangUp(keepLabel) {
   call = null;
   c.proc.disconnect(); c.mic.getTracks().forEach(t => t.stop()); c.ctx.close();
   if (c.ws.readyState <= 1) c.ws.close();
-  $('mic').classList.remove('on', 'speaking');
+  $('mic').classList.remove('on', 'speaking', 'asleep');
   if (!keepLabel) $('micLabel').textContent = 'Tap to talk';
   look();
+  setTimeout(() => window.lipaListen(), c.wake ? 5000 : 1000);  // Back to listening for "Lipa", unless you stopped it
 }
 
 // --- Settings › Agents: system agents (always on) and user agents (a switch, their settings and a preview) ---

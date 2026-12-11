@@ -11,8 +11,9 @@ from lipa_core import Action
 class Ear(Protocol):
     def load(self) -> None: ...
 
-    def hear(self, audio: np.ndarray) -> str:
-        """16 kHz float32 mono speech -> the English words in it ('' for none)."""
+    def hear(self, audio: np.ndarray, hint: str = "") -> str:
+        """16 kHz float32 mono speech -> the English words in it ('' for none). hint: words it may hear, spelled right
+        (the wake word, as "Talking to Lipa.": Whisper alone hears "Lipa" as "Leap a")."""
 
 
 class Mouth(Protocol):

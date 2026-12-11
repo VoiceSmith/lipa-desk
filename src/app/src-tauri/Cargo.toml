@@ -1,6 +1,6 @@
 [package]
 name = "lipa-live-desktop"
-version = "0.2.31"
+version = "0.2.32"
 description = "Talk to your lipa agent in English, with Whisper and Kokoro on your computer"
 license = "GPL-3.0-only"
 edition = "2021"

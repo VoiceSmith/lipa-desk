@@ -27,10 +27,10 @@ class MlxWhisper:
             mlx_whisper.transcribe(np.zeros(16000, np.float32), path_or_hf_repo=self.repo, language="en")  # Warms the GPU
             self._mlx = mlx_whisper
 
-    def hear(self, audio: np.ndarray) -> str:
+    def hear(self, audio: np.ndarray, hint: str = "") -> str:
         self.load()
         out = self._mlx.transcribe(audio.astype(np.float32), path_or_hf_repo=self.repo, language="en",
-                                   condition_on_previous_text=False, temperature=0.0)
+                                   condition_on_previous_text=False, temperature=0.0, initial_prompt=hint or None)
         return " ".join(s["text"].strip() for s in out.get("segments", []) if s.get("no_speech_prob", 0) < NO_SPEECH).strip()
 
 
@@ -45,10 +45,10 @@ class FasterWhisper:
             from faster_whisper import WhisperModel
             self._model = WhisperModel(str(fetch("whisper-cpu", self.models)), device="cpu", compute_type="int8")
 
-    def hear(self, audio: np.ndarray) -> str:
+    def hear(self, audio: np.ndarray, hint: str = "") -> str:
         self.load()
         segments, _ = self._model.transcribe(audio, language="en", beam_size=1, vad_filter=True,
-                                             condition_on_previous_text=False, temperature=0.0)
+                                             condition_on_previous_text=False, temperature=0.0, initial_prompt=hint or None)
         return " ".join(s.text.strip() for s in segments if s.no_speech_prob < NO_SPEECH).strip()
 
 

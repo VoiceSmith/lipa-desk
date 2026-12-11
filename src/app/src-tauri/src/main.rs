@@ -28,6 +28,8 @@ struct Engine {
     child: Mutex<Option<CommandChild>>,
     port: Mutex<Option<u16>>,
     start: Mutex<String>, // When it starts by itself: "tray" (at login, in the menu bar), "window" (at login, shown) or "manual"
+    listening: Mutex<bool>, // The microphone is on, waiting for its name (Settings › Microphone: always on)
+    listen_item: Mutex<Option<MenuItem<tauri::Wry>>>, // The menu bar's "Stop listening" / "Listen for its name"
 }
 
 fn addr(port: u16) -> SocketAddr {
@@ -76,7 +78,8 @@ fn tell(app: &AppHandle, text: &str) {
 fn go_home(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
     if let Some(port) = *app.state::<Engine>().port.lock().unwrap() {
-        let _ = w.navigate(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap());
+        // ?app: this is the app's own window, the one that keeps the microphone on (not the page open in a browser)
+        let _ = w.navigate(Url::parse(&format!("http://127.0.0.1:{port}/?app")).unwrap());
     }
 }
 
@@ -137,6 +140,26 @@ fn start_at_login(app: &AppHandle, on: bool) {
         if let Err(e) = done {
             eprintln!("start at login: {e}");
         }
+    }
+}
+
+// The engine says the microphone is on, waiting for its name, or off again: the menu bar shows it (a dot by the icon) and
+// offers to stop it, or start it again
+fn listening(app: &AppHandle, on: bool) {
+    *app.state::<Engine>().listening.lock().unwrap() = on;
+    if let Some(item) = app.state::<Engine>().listen_item.lock().unwrap().as_ref() {
+        let _ = item.set_text(if on { "Stop listening" } else { "Start listening" });
+    }
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_title(if on { Some("●") } else { None::<&str> });
+        let _ = tray.set_tooltip(Some(if on { "lipa desk: listening for its name" } else { "lipa desk" }));
+    }
+}
+
+fn toggle_listening(app: &AppHandle) {
+    let on = *app.state::<Engine>().listening.lock().unwrap();
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(if on { "window.lipaStopListening && window.lipaStopListening()" } else { "window.lipaListen && window.lipaListen(true)" });
     }
 }
 
@@ -321,6 +344,12 @@ fn start_engine(app: &AppHandle) -> tauri::Result<()> {
                         start_at_login(&app, start != "manual");
                     } else if let Some(order) = line.trim().strip_prefix("LIPA_PAIR ") {
                         ask_pair(&app, order);
+                    } else if let Some(on) = line.trim().strip_prefix("LIPA_LISTENING=") {
+                        listening(&app, on == "on");
+                    } else if line.trim() == "Ready." {  // Microphone always on: it starts listening now, as if you tapped
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.eval("window.lipaReady && window.lipaReady()");
+                        }
                     } else if line.trim() == "LIPA_TALK" {
                         talk_now(&app);
                     } else if let Some(problem) = line.trim().strip_prefix("LIPA_ENGINE_ERROR=") {
@@ -349,13 +378,16 @@ fn main() {
             }
             start_engine(app.handle())?;
             let open = MenuItem::with_id(app, "open", "Open lipa desk", true, None::<&str>)?;
+            let listen = MenuItem::with_id(app, "listen", "Start listening", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit lipa desk", true, None::<&str>)?;
-            TrayIconBuilder::new()
+            app.state::<Engine>().listen_item.lock().unwrap().replace(listen.clone());
+            TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("lipa desk")
-                .menu(&Menu::with_items(app, &[&open, &quit])?)
+                .menu(&Menu::with_items(app, &[&open, &listen, &quit])?)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show(app, true),
+                    "listen" => toggle_listening(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })

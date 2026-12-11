@@ -289,7 +289,8 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
     def described() -> dict:
         return {"site": settings.site, "slug": settings.slug, "voice": settings.voice, "brain": settings.brain, "off": settings.off, "agents": listed(),
                 "in_app": in_app, "agent": settings.agent, "talks": talks[0],
-                "start_at_login": settings.start_at_login,
+                "start_at_login": settings.start_at_login, "listen": settings.listen,
+                "wake_word": settings.wake_word,
                 "ready": loading.ready, "step": loading.step, "first_time": loading.first_time, "version": VERSION,
                 "parts": parts()}
 
@@ -422,6 +423,8 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
         webbrowser.open(OPENS.get(page, OPENS["lipa"]) if isinstance(page, str) else OPENS["lipa"])  # Only these, never a page the request names
         return web.json_response({"ok": True})
 
+    listening = [0]  # Calls listening for the wake word right now
+
     async def call(request: web.Request):
         slug = request.match_info["slug"]
         if not same_page(request):
@@ -432,18 +435,32 @@ def make_app(ear: Ear, mouth: Mouth, settings: Settings, settings_path: "Path | 
             await ws.send_json({"type": "error", "code": "NOT_READY", "message": "Still getting ready. Try again in a minute."})
             await ws.close()
             return ws
-        if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
-            slug = settings.slug
-            if not slug:
-                await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, routed).run()
-                return ws
+        wake = settings.wake_word if slug == HOME and request.query.get("wake") == "1" else ""  # Listening for "Lipa" (Settings › Listen): only those sentences
+        if wake:
+            listening[0] += 1
+            if listening[0] == 1:
+                print("LIPA_LISTENING=on", flush=True)  # The desktop app shows it in the menu bar, with a way to stop
+        try:
+            if slug == HOME:  # The app's own Tap to talk: the saved page's agent, or YouTube only while none is set
+                slug = settings.slug
+                if not slug:
+                    await Call(ws, ear, mouth, NoAgent(), NO_PAGE_HELLO, settings.voice, routed, wake).run()
+                    return ws
+            await page_call(ws, request, slug, wake)
+        finally:
+            if wake:
+                listening[0] -= 1
+                if not listening[0]:
+                    print("LIPA_LISTENING=off", flush=True)
+        return ws
+
+    async def page_call(ws, request, slug: str, wake: bool) -> None:
         site = settings.site
         if (site, slug) not in greetings:
             async with request.app[HTTP].get(f"{site}/{slug}") as r:
                 greetings[site, slug] = greeting_of(await r.text())
         brain = brain_for(slug) if brain_for else LipaChat(site, slug, request.app[HTTP], pairing.headers())
-        await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, routed).run()
-        return ws
+        await Call(ws, ear, mouth, brain, greetings[site, slug], settings.voice, routed, wake).run()
 
     async def passthrough(request: web.Request):
         site = settings.site
