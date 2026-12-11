@@ -24,7 +24,7 @@ SORRY = "Sorry, I couldn't answer that. Could you say it again?"
 OFF = re.compile(r"^(?:off|stop listening|go to sleep|sleep)\W*$", re.I)
 AWAKE_FOR = 120  # Seconds awake after the last thing it heard for it
 YES, ASLEEP = "Yes?", "Okay. Say {} when you need me."
-ENDED = "\x04"  # lipa.live's chat ends its reply with this when the visitor has finished (src/agent/ending.ts): hang up
+ENDED = "\x04"  # Your lipa agent ends its reply with this when you have finished: hang up
 
 
 def spoken(text: str) -> str:
@@ -70,11 +70,18 @@ class Call:
                 await self.listen(msg.data)
             elif msg.type == web.WSMsgType.TEXT and '"stop"' in msg.data:
                 break
+            elif msg.type == web.WSMsgType.TEXT and self.wake and '"wake"' in msg.data:  # A tap: awake, as if its name was said
+                await self.sleep(False)
+            elif msg.type == web.WSMsgType.TEXT and self.wake and '"sleep"' in msg.data:  # A tap while awake: back to waiting
+                await self.sleep(True, quiet=True)
         for task in (self.answering, self.dozing):
             if task:
                 task.cancel()
 
     async def listen(self, pcm: bytes) -> None:
+        if self.wake and time.monotonic() < self.play_until + 0.4:  # Its own voice from the speaker: never words for it
+            self.turns.reset()
+            return
         was = self.turns.talking
         utterance = self.turns.feed(pcm16_to_float(pcm))
         if self.turns.talking and not was and self.awake() and self.answering and not self.answering.done():
@@ -85,10 +92,13 @@ class Call:
 
     async def heard(self, utterance) -> None:
         async with self.hearing:
-            text = await asyncio.to_thread(self.ear.hear, utterance, hint=f"Talking to {self.word}.") if self.wake else \
-                await asyncio.to_thread(self.ear.hear, utterance)
+            # Waiting for its name, Whisper is told it: on its own it hears "Lipa" as "Leap a", "Le pas" or nothing at all
+            text = await asyncio.to_thread(self.ear.hear, utterance, hint=f"Talking to {self.word}.") if self.wake and not self.awake() \
+                else await asyncio.to_thread(self.ear.hear, utterance)
         if not text:
             return
+        if self.wake and self.wake.only_name(text):
+            return  # "Lipa. Lipa. Lipa. ...": Whisper on noise, told to listen for its name. Not someone talking
         woke = self.wake.match(text) if self.wake else None
         if self.wake:
             rest = text[woke.end():].strip() if woke else text
@@ -130,8 +140,8 @@ class Call:
         await asyncio.sleep(AWAKE_FOR)
         await self.send({"type": "status", "content": "asleep"})
 
-    async def sleep(self, off: bool) -> None:
-        """ "Lipa" alone wakes it with a "Yes?"; "Lipa off" puts it back to sleep."""
+    async def sleep(self, off: bool, quiet: bool = False) -> None:
+        """ "Lipa" alone wakes it with a "Yes?"; "Lipa off" puts it back to sleep (quiet: a tap, nothing said)."""
         if self.answering and not self.answering.done():
             self.answering.cancel()
             await self.send({"type": "interrupted"})
@@ -142,7 +152,8 @@ class Call:
             await self.send({"type": "status", "content": "asleep"})
         else:
             await self.stay_awake()
-        self.answering = asyncio.create_task(self.say_all([ASLEEP.format(self.word) if off else YES]))
+        if not quiet:
+            self.answering = asyncio.create_task(self.say_all([ASLEEP.format(self.word) if off else YES]))
 
     async def answer(self) -> None:
         """Reads the chat's answer and voices it side by side: a sentence is spoken while the next one is still being written."""

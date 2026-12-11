@@ -358,9 +358,13 @@ $('disconnect').onclick = async () => {  // Back to YouTube only; connect again 
 // --- Tap to talk: the microphone to the engine (16 kHz, 16-bit), its voice back; the same call the lipa page makes ---
 let call = null, asked = 0, starting = false;
 $('mic').onclick = () => {
-  if (!call) return talk();
-  if (call.wake) stopped = true;  // You stopped listening for "Lipa": it stays off until you tap again or the app starts again
-  hangUp();
+  if (call?.wake) {  // Always on, a tap never turns it off: awake, back to waiting; waiting, awake (Settings or the menu bar turn it off)
+    if (call.ws.readyState === 1) call.ws.send(JSON.stringify({ type: 'control', action: call.awake ? 'sleep' : 'wake' }));
+    return;
+  }
+  if (call) return hangUp();
+  if (current?.listen === 'wake' && inApp) { stopped = false; return talk(true, true); }  // Always on but not listening: on again, awake
+  talk();
 };
 
 // Microphone "Always on, wakes on Lipa": a call that drops everything until "Lipa", then answers like a tapped one until
@@ -385,7 +389,7 @@ window.lipaTalk = () => {
   talk();
 };
 
-async function talk(wake = false) {
+async function talk(wake = false, awake = false) {
   if (call?.wake) hangUp();  // A tap while listening for "Lipa": a call of its own
   const ctx = new AudioContext();
   ctx.resume();  // Started by the app rather than a tap, it may begin paused
@@ -417,6 +421,7 @@ async function talk(wake = false) {
     ws.send(pcm.buffer);
   };
   ws.onmessage = (e) => heard(JSON.parse(e.data));
+  if (awake) ws.onopen = () => ws.send(JSON.stringify({ type: 'control', action: 'wake' }));
   ws.onclose = () => hangUp();
 }
 
@@ -425,8 +430,8 @@ function heard(m) {
   if (!call) return;
   if (m.type === 'status') {
     const awake = !call.wake || m.content === 'awake';
-    $('micLabel').textContent = awake ? (call.wake ? `Listening… say “${call.word} off” when done` : 'Listening… tap to stop')
-      : `Say “${call.word}” to talk · tap to stop listening`;
+    $('micLabel').textContent = awake ? (call.wake ? `Listening… say “${call.word} off” or tap when done` : 'Listening… tap to stop')
+      : `Say “${call.word}” or tap to talk`;
     $('mic').classList.toggle('asleep', !awake);
     call.awake = awake;
     showState();

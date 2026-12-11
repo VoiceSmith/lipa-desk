@@ -469,6 +469,57 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
                          ["awake", "asleep", "awake"])
         self.assertNotIn("Lipa, open YouTube", str(sent))  # Asleep, its words are dropped, not shown
 
+    def test_its_name_wakes_it_however_whisper_spells_it(self):
+        from lipa_core.words import WAKE, wake_word
+        rest = lambda w, t: (lambda m: t[m.end():] if m else None)(w.match(t))
+        for heard, left in [("Lipa, what time is it?", "what time is it?"), ("Leap a what time is it?", "what time is it?"),
+                            ("Leap of what time is it?", "what time is it?"), ("Leap off.", "off."), ("Leepa", ""),
+                            ("Lippa, play jazz", "play jazz"), ("Hey Lipa, play some jazz", "play some jazz"),
+                            ("Helipa", ""), ("Helipa, what time is it?", "what time is it?"),
+                            ("What time is it?", None), ("Lisa, call mom", None), ("Leaping is fun", None), ("Hello there", None)]:
+            self.assertEqual(rest(WAKE, heard), left, heard)
+        self.assertTrue(WAKE.only_name("Helipa, helipa, helipa, helipa."))  # Whisper on noise: dropped
+        self.assertFalse(WAKE.only_name("Lipa, Lipa, what time is it?"))
+        nova = wake_word("Hey Nova")
+        self.assertEqual([rest(nova, t) for t in ("Nova, open YouTube", "Hey Nova", "Novel idea")], ["open YouTube", "", None])
+
+    async def test_with_the_mic_always_on_it_never_hears_its_own_voice(self):
+        import time
+        from lipa_speech.talk.call import Call
+        call = Call(None, FakeEar(), FakeMouth(), self.brain, "Hi", wake="Lipa")
+        heard = []
+        call.heard = lambda utterance: asyncio.sleep(0, heard.append(utterance))
+        call.play_until = time.monotonic() + 5  # It is saying "Yes?" out loud
+        for piece in SPEECH:
+            await call.listen(piece)
+        await asyncio.sleep(0)
+        self.assertEqual(heard, [])
+        call.play_until = 0.0  # Done speaking: you are heard again
+        for piece in SPEECH:
+            await call.listen(piece)
+        await asyncio.sleep(0)
+        self.assertEqual(len(heard), 1)
+
+    async def test_with_the_mic_always_on_a_tap_wakes_it_or_puts_it_back_to_waiting(self):
+        from lipa_speech.talk.call import Call
+        sent, said = [], []
+
+        class Socket:
+            closed = False
+
+            async def send_json(self, m):
+                sent.append(m)
+
+        call = Call(Socket(), FakeEar(), FakeMouth(), self.brain, "Hi", wake="Lipa")
+        call.say_all = lambda texts: asyncio.sleep(0, said.append(texts))
+        await call.sleep(False)  # A tap while waiting: awake, "Yes?"
+        self.assertTrue(call.awake())
+        await call.sleep(True, quiet=True)  # A tap while awake: back to waiting, nothing said, the mic still on
+        await asyncio.sleep(0)
+        self.assertFalse(call.awake())
+        self.assertEqual(said, [["Yes?"]])
+        self.assertEqual([m["content"] for m in sent if m.get("type") == "status"], ["awake", "asleep"])
+
     def test_the_wake_word_is_yours_to_name(self):
         s = Settings()
         self.assertEqual((s.listen, s.wake_word), ("tap", "Lipa"))
