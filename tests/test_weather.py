@@ -64,11 +64,11 @@ class WeatherTests(unittest.TestCase):
         faked(w, {"https://geocoding-api.open-meteo.com/": '{"results": []}'})
         self.assertEqual(asyncio.run(w.handle("Weather in Atlantis")), "I couldn't find a city called atlantis.")
 
-    def test_its_city_is_free_text_one_short_line(self):
+    def test_its_city_is_free_text_one_line(self):
         w = Weather(settings=Memory())
         w.set_setting("city", "São Paulo")
         self.assertEqual(w.setting("city"), "São Paulo")
-        for bad in ["x" * 61, "Pune\nrm -rf"]:
+        for bad in ["x" * 1001, "Pune\nrm -rf"]:
             with self.assertRaises(ValueError):
                 w.set_setting("city", bad)
         with self.assertRaises(ValueError):

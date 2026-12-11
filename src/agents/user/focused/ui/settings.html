@@ -9,6 +9,16 @@
   .now b { display: block; }
   .pause { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .problem { color: var(--bad); }
+  .count { display: flex; align-items: center; gap: 10px; }  /* One line: number, unit, its box */
+  .count input[type=number] { width: 6em; }
+  .count .off { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; margin: 0 0 0 auto; white-space: nowrap; width: auto; }
+  .count .off input { width: auto; margin: 0; padding: 0; }
+  .sites { --row: 30px; margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 10px; height: calc(4 * var(--row) + 2px); overflow-y: auto; }  /* 4 rows, the rest scroll */
+  .site { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: var(--row); padding: 0 10px; font-size: 13px; }
+  .site + .site { border-top: 1px solid var(--line); }
+  .site button { border: 0; background: none; padding: 0 4px; cursor: pointer; font-size: 15px; line-height: 1; color: inherit; width: auto; }
+  .add { display: flex; gap: 8px; }
+  .add input { flex: 1; }
 </style>
 </head>
 <body>
@@ -19,40 +29,88 @@
   <button id="resume" class="main" hidden>Resume</button>
 </div>
 
-<label for="reels">Reels and shorts</label>
-<select id="reels">
-  <option value="5">Stop after 5 reels</option>
-  <option value="10">Stop after 10 reels</option>
-  <option value="20">Stop after 20 reels</option>
-  <option value="0">Stop them at once</option>
-  <option value="allow">Don't count them</option>
-</select>
+<label for="reels">Reels and shorts: stop after</label>
+<div class="count">
+  <input id="reels" type="number" min="0" max="999" step="1" inputmode="numeric"> reels
+  <label class="off"><input type="checkbox" id="reels-off" data-off="allow"> Don't count them</label>
+</div>
 
-<label for="minutes">Time on toxic sites</label>
-<select id="minutes">
-  <option value="5">Stop after 5 minutes</option>
-  <option value="10">Stop after 10 minutes</option>
-  <option value="15">Stop after 15 minutes</option>
-  <option value="30">Stop after 30 minutes</option>
-  <option value="off">Don't count it</option>
-</select>
-<div class="hint">Toxic sites: YouTube, Instagram, Facebook, LinkedIn and game sites. Every other tab is ignored. After a
-  stop, they rest for 5 minutes. Safari, Chrome, Brave, Edge and Arc on a Mac; nothing leaves your computer. Say “Pause focus
-  for 15 minutes” or “Focus back on”.</div>
+<label for="minutes">Time on addictive sites: stop after</label>
+<div class="count">
+  <input id="minutes" type="number" min="1" max="999" step="1" inputmode="numeric"> minutes
+  <label class="off"><input type="checkbox" id="minutes-off" data-off="off"> Don't count it</label>
+</div>
+<label for="site">Addictive sites</label>
+<div class="sites" id="sites" aria-live="polite"></div>
+<div class="add">  <!-- Not a form: an agent's page may not submit one -->
+  <input id="site" placeholder="Add a site, like reddit.com" autocomplete="off" spellcheck="false">
+  <button type="button" id="addSite">Add</button>
+</div>
+<small class="problem" id="siteProblem" hidden>That isn't a site. Type one like reddit.com.</small>
 <script src="/lipa-speech/kit/lipa.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const at = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Each count: a number, or its "Don't count" box ticked (the setting then holds allow / off)
   for (const id of ['reels', 'minutes']) {
-    lipa.settings.on((s) => { if (document.activeElement !== $(id)) $(id).value = s[id]; });
-    $(id).onchange = () => { lipa.settings.set(id, $(id).value); $(id).blur(); };
+    const field = $(id), off = $(`${id}-off`), last = { number: '10' };
+    lipa.settings.on((s) => {
+      const counted = s[id] !== off.dataset.off;
+      if (counted) last.number = s[id];
+      off.checked = !counted;
+      field.disabled = !counted;
+      if (document.activeElement !== field) field.value = last.number;
+    });
+    field.onchange = () => {
+      const n = Math.round(Number(field.value));
+      if (field.value === '' || !Number.isFinite(n) || n < Number(field.min) || n > Number(field.max)) { field.value = last.number; return; }
+      field.value = String(n);
+      lipa.settings.set(id, String(n));
+    };
+    field.onkeydown = (e) => { if (e.key === 'Enter') field.blur(); };
+    off.onchange = () => lipa.settings.set(id, off.checked ? off.dataset.off : (last.number || '10'));
   }
+  // The addictive sites: its own (from its status, always watched, no remove button), then yours (the "added" setting)
+  let own = [], added = [];
+  const siteOf = (text) => {
+    let t = text.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?:#]/)[0];
+    for (const p of ['www.', 'm.', 'web.']) if (t.startsWith(p)) t = t.slice(p.length);
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t) && t.length <= 80 ? t : null;
+  };
+  const chip = (site, removable) => {
+    const c = document.createElement('div');
+    c.className = 'site';
+    c.textContent = site;
+    if (removable) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.title = x.ariaLabel = `Remove ${site}`;
+      x.onclick = () => lipa.settings.set('added', added.filter((s) => s !== site).join(', '));
+      c.append(x);
+    }
+    return c;
+  };
+  const showSites = () => $('sites').replaceChildren(...own.map((s) => chip(s, false)),
+    ...added.filter((s) => !own.includes(s)).map((s) => chip(s, true)));
+  lipa.settings.on((s) => { added = (s.added || '').split(/[,\s]+/).map(siteOf).filter(Boolean); showSites(); });
+  const addSite = () => {
+    const site = siteOf($('site').value);
+    $('siteProblem').hidden = !!site || !$('site').value.trim();
+    if (!site) return;
+    if (!own.includes(site) && !added.includes(site)) lipa.settings.set('added', [...added, site].join(', '));
+    $('site').value = '';
+  };
+  $('addSite').onclick = addSite;
+  $('site').onkeydown = (e) => { if (e.key === 'Enter') addSite(); };
+
   lipa.status((s) => {
+    if (String(s.own_sites) !== String(own)) { own = s.own_sites || []; showSites(); }
     const now = $('now');
     now.classList.toggle('problem', !!s.problem);
     now.textContent = s.off ? 'Off: switch it on above to keep watch' : s.problem
       || (s.paused_until ? `Paused until ${at(s.paused_until)}`
-      : s.rest_until ? `Toxic sites are resting until ${at(s.rest_until)}`
+      : s.rest_until ? `Addictive sites are resting until ${at(s.rest_until)}`
       : [s.reels_seen && `${s.reels_seen} of ${s.reels_limit} reels`, s.minutes_spent && `${s.minutes_spent} of ${s.minutes_limit} minutes`]
           .filter(Boolean).join(' · ') || 'Keeping watch');
     $('today').textContent = `${s.stopped_today || 0} stopped today`;

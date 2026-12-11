@@ -33,7 +33,7 @@ answer, spoken here.
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
 - **User agents** add the skills you choose:
   - [YouTube](src/agents/user/youtube/README.md): "Play lo-fi jazz", "Pause"
-  - [Focused](src/agents/user/focused/README.md): stops reels after ten, and long stays on toxic sites (Mac first)
+  - [Focused](src/agents/user/focused/README.md): stops reels after ten, and long stays on addictive sites (Mac first)
   - [Weather](src/agents/user/weather/README.md): "Will it rain tomorrow?", "Weather in London" (off until you switch it on)
   - [Find jobs on LinkedIn](src/agents/user/linkedin_jobs/README.md): "Apply for a job" opens LinkedIn Jobs, searched and
     filtered; you apply

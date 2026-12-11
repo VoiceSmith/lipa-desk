@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Focused's card on lipa desk's main screen: shown while it counts reels or minutes, toxic sites rest, it is paused,
+<!-- Focused's card on lipa desk's main screen: shown while it counts reels or minutes, addictive sites rest, it is paused,
      or it needs something from you. Open Settings › Agents › Focused › Preview to see it with sample states. -->
 <html lang="en">
 <head>
@@ -30,7 +30,7 @@
     let title = counts ? `Focused · ${counts}` : 'Focused', line = stopped;
     if (s.problem) [title, line] = ['Focused needs you', s.problem];
     else if (s.paused_until) title = `Focused is paused until ${at(s.paused_until)}`;
-    else if (s.rest_until) title = `Toxic sites are resting until ${at(s.rest_until)}`;
+    else if (s.rest_until) title = `Addictive sites are resting until ${at(s.rest_until)}`;
     $('title').textContent = title;
     $('line').textContent = line;
     $('resume').hidden = !s.paused_until;

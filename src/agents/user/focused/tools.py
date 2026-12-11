@@ -8,7 +8,7 @@ from lipa_core import Agent
 
 from . import browsers
 from .rules import understand
-from .watch import Watch
+from .watch import ADDICTIVE, Watch, sites_of
 
 ELSEWHERE = "Focused works on Mac for now. Windows and Linux are coming."
 
@@ -16,8 +16,9 @@ ELSEWHERE = "Focused works on Mac for now. Windows and Linux are coming."
 class Focused(Agent):
     SKILL = Path(__file__).with_name("SKILL.md")
     RULES = understand
-    SETTINGS = {"reels": ("10", "0", "5", "20", "allow"),  # How many reels before they stop (0: at once), or allow them
-                "minutes": ("10", "5", "15", "30", "off")}  # Minutes on a toxic site before it stops, or off
+    SETTINGS = {"reels": "10",     # How many reels before they stop (0: at once), or "allow": not counted
+                "minutes": "10",   # Minutes on an addictive site before it stops (1 or more), or "off": not counted
+                "added": ""}       # Addictive sites you added, comma-separated, on top of its own (ADDICTIVE), which always count
     WATCH = 2.0
 
     def __init__(self, home: str = "", computer=None, now=time.time, **kwargs):
@@ -44,14 +45,21 @@ class Focused(Agent):
     # Keeping watch
 
     def limits(self) -> "tuple[int | None, int]":
-        reels, minutes = self.setting("reels"), self.setting("minutes")
-        return (None if reels == "allow" else int(reels)), (0 if minutes == "off" else int(minutes))
+        """(reels, minutes): reels None when not counted, minutes 0 when not counted. A number typed on its page that isn't
+        one (or is out of range) counts as the default, 10."""
+        reels, minutes = self.setting("reels").strip().lower(), self.setting("minutes").strip().lower()
+        return (None if reels == "allow" else number(reels, 0)), (0 if minutes == "off" else number(minutes, 1))
+
+    def sites(self) -> "tuple[str, ...]":
+        """The addictive sites: its own, then the ones you added in its settings."""
+        return tuple(dict.fromkeys(ADDICTIVE + sites_of(self.setting("added"))))
 
     def watch(self) -> None:
         if self.computer is None:
             return
         now, (reels, minutes) = self.now(), self.limits()
-        for tab, why in self.watcher.look(self.computer.tabs(), now, datetime.fromtimestamp(now).date().isoformat(), reels, minutes):
+        for tab, why in self.watcher.look(self.computer.tabs(), now, datetime.fromtimestamp(now).date().isoformat(), reels, minutes,
+                                          self.sites()):
             query = {"why": why, "reels": reels or 0, "minutes": minutes, "until": int(self.watcher.rest_until * 1000)}
             self.computer.replace(tab, f"{self.home}/lipa-speech/agents/focused/tab.html?{urlencode(query)}")
 
@@ -65,7 +73,7 @@ class Focused(Agent):
         return {"off": not on, "visible": bool(paused or resting or seen or spent or problem),
                 "paused_until": int(paused * 1000), "rest_until": int(resting * 1000), "reels_seen": seen,
                 "reels_limit": reels or 0, "minutes_spent": spent, "minutes_limit": minutes, "stopped_today": w.stopped,
-                "problem": problem}
+                "problem": problem, "own_sites": list(ADDICTIVE)}  # Shown on its settings page, without a remove button
 
 
 def spoken(t: datetime) -> str:
@@ -74,3 +82,8 @@ def spoken(t: datetime) -> str:
 
 
 SKILLS = Focused.skills
+
+
+def number(text: str, least: int, most: int = 999, default: int = 10) -> int:
+    """A whole number typed in its settings, from least to most; anything else: the default."""
+    return int(text) if text.isdigit() and least <= int(text) <= most else default

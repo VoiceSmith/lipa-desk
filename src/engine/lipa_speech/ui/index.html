@@ -512,7 +512,7 @@ function frameIn(box, a, page, sample) {
     frame = document.createElement('iframe');
     frame.className = 'agent-frame';
     // Sandboxed by its own header (sandbox allow-scripts): no origin of its own, no network; the app's pages refuse frames
-    frame.setAttribute('title', `${a.title}: ${page === 'settings.html' ? 'settings' : 'widget'}`);
+    frame.setAttribute('aria-label', `${a.title}: ${page === 'settings.html' ? 'settings' : 'widget'}`);  // Not title: it shows over the page on hover
     frame.src = src;
     box.appendChild(frame);
   }

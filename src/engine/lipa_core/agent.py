@@ -37,7 +37,7 @@ from .web import Web
 SORRY = "Sorry, I couldn't do that."
 PAGES = ("widget.html", "settings.html", "preview.json", "icon.svg", "tab.html")  # An agent's own files the app may show, in its ui/ folder
 FINAL = ("handle", "do", "claim")
-TEXT_MAX = 60  # Longest text a setting may hold (a city), one line
+TEXT_MAX = 1000  # Longest text a setting may hold, one line: a city, or a list (Focused's sites)
 
 
 def fits(spec: "tuple[str, ...] | str", value) -> bool:

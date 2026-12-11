@@ -1,20 +1,21 @@
 # Focused
 
-Stops reels after ten, and long stays on toxic sites, so you stay on what matters. A user agent, on from the start;
+Stops reels after ten, and long stays on addictive sites, so you stay on what matters. A user agent, on from the start;
 switch it off or change it in **Settings › Agents › Focused**.
 
-- **Toxic sites:** YouTube, Instagram, Facebook, LinkedIn and game sites (Poki, CrazyGames, Miniclip, Roblox, Y8, Friv).
-  Every other tab is ignored. The list is `TOXIC` in `watch.py`.
+- **Addictive sites:** YouTube, Instagram, Facebook, LinkedIn and game sites (Poki, CrazyGames, Miniclip, Roblox, Y8, Friv).
+  Every other tab is ignored. Its own (`ADDICTIVE` in `watch.py`) always count; you add more in its settings, and remove those.
+  A site counts with www., m. and web., not its other subdomains: music.youtube.com plays on unless you add it.
 - **Reels:** each swipe is a new reel. After 10, they're stopped.
-- **Time:** 10 minutes in a row with a toxic site in front of you, and it's stopped.
-- A stopped tab shows a calm page, and toxic sites rest for 5 minutes. Two minutes away starts the counts again.
+- **Time:** 10 minutes in a row with an addictive site in front of you, and it's stopped.
+- A stopped tab shows a calm page, and addictive sites rest for 5 minutes. Two minutes away starts the counts again.
 - **Pause:** 15 minutes or 1 hour in its settings, or say "Pause focus for 15 minutes", "Focus back on".
-- **Settings:** reels after 5, 10 or 20, at once, or not counted; time after 5, 10, 15 or 30 minutes, or not counted.
+- **Settings:** reels after any number you type (0: at once), or not counted; time after any number of minutes, or not counted; addictive sites of your own, added and removed.
 
 ## How it works
 
 While it's on, every two seconds it asks the browsers that are already open (Safari, Chrome, Brave, Edge, Arc) for their
-tabs' addresses, through AppleScript, part of macOS. Only toxic sites' are kept; the rest are dropped at once. It never
+tabs' addresses, through AppleScript, part of macOS. Only addictive sites' are kept; the rest are dropped at once. It never
 starts a browser and sends nothing anywhere. The calm page comes from lipa desk on your computer.
 
 The first time, macOS asks once for each browser: "lipa desk wants to control Google Chrome". Click **OK**. If you clicked

@@ -77,11 +77,11 @@ class KindTests(unittest.TestCase):
                     "https://www.instagram.com/reel/xyz/", "https://www.facebook.com/reel/123", "https://web.facebook.com/reels/"]:
             self.assertEqual(kind_of(url), "reel", url)
 
-    def test_toxic_sites(self):
+    def test_addictive_sites(self):
         for url in ["https://www.youtube.com/", "https://www.youtube.com/watch?v=abc", "https://www.instagram.com/",
                     "https://www.facebook.com/", "https://www.linkedin.com/feed/", "https://poki.com/en/g/subway-surfers",
                     "https://www.roblox.com/games/1"]:
-            self.assertEqual(kind_of(url), "toxic", url)
+            self.assertEqual(kind_of(url), "addictive", url)
 
     def test_every_other_tab_is_ignored(self):
         for url in ["https://mail.google.com/", "https://github.com/lipalive/lipa-desk", "https://music.youtube.com/",
@@ -92,7 +92,7 @@ class KindTests(unittest.TestCase):
 
 
 class WatchTests(unittest.TestCase):
-    def test_ten_reels_then_toxic_sites_rest(self):
+    def test_ten_reels_then_addictive_sites_rest(self):
         w, now = Watch(), T0
         for i in range(10):  # Each swipe: the same tab, a new address
             self.assertEqual(w.look([tab(f"https://www.youtube.com/shorts/{i}")], now, DAY, 10, 0), [])
@@ -110,7 +110,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(Watch().look([reel], T0, DAY, 0, 0), [(reel, "reels")])
         self.assertEqual(Watch().look([reel], T0, DAY, None, 0), [])
 
-    def test_too_long_on_a_toxic_site_in_front(self):
+    def test_too_long_on_a_addictive_site_in_front(self):
         w, yt = Watch(), tab("https://www.youtube.com/watch?v=a")
         for i in range(300):  # 598 seconds
             self.assertEqual(w.look([yt], T0 + 2 * i, DAY, 10, 10), [])
@@ -185,6 +185,38 @@ class AgentTests(unittest.TestCase):
         f.watch()
         self.assertEqual(len(computer.replaced), 1)
         self.assertIsNone(asyncio.run(f.do(Action("pause", "45"))))  # Not one of its choices
+
+    def test_any_number_typed_in_its_settings(self):
+        clock = [T0]
+        self.assertEqual(focused(Computer(), clock, reels="3", minutes="45").limits(), (3, 45))
+        self.assertEqual(focused(Computer(), clock, reels="0", minutes="1").limits(), (0, 1))
+        self.assertEqual(focused(Computer(), clock, reels="allow", minutes="off").limits(), (None, 0))
+        for reels, minutes in [("-2", "0"), ("ten", "abc"), ("2.5", "1000"), ("", "")]:  # Not a number it can use: the default
+            self.assertEqual(focused(Computer(), clock, reels=reels, minutes=minutes).limits(), (10, 10), (reels, minutes))
+        f = focused(Computer(), clock)
+        f.set_setting("reels", "7")
+        self.assertEqual(f.limits(), (7, 10))
+
+    def test_your_own_addictive_sites(self):
+        from agents.user.focused.watch import ADDICTIVE, site_of, sites_of
+        self.assertEqual(focused(Computer(), [T0]).sites(), ADDICTIVE)  # Its own list
+        self.assertEqual(focused(Computer(), [T0], added="reddit.com, youtube.com").sites(), ADDICTIVE + ("reddit.com",))  # Plus yours
+        self.assertEqual(focused(Computer(), [T0]).status()["own_sites"], list(ADDICTIVE))  # For its page: these have no remove
+        self.assertEqual(sites_of("reddit.com, https://www.X.com/home , not a site,reddit.com"), ("reddit.com", "x.com"))
+        for typed, site in [("Reddit.com", "reddit.com"), ("https://m.twitch.tv/videos", "twitch.tv"), ("news.ycombinator.com", "news.ycombinator.com")]:
+            self.assertEqual(site_of(typed), site, typed)
+        for bad in ["reddit", "", "a b.com", "javascript:alert(1)"]:
+            self.assertIsNone(site_of(bad), bad)
+        self.assertIsNone(kind_of("https://old.reddit.com/r/all", ("reddit.com",)))  # Not its other subdomains (music.youtube.com)
+        self.assertEqual(kind_of("https://old.reddit.com/r/all", ("old.reddit.com",)), "addictive")  # Unless added
+        self.assertIsNone(kind_of("https://notreddit.com/", ("reddit.com",)))
+        computer, clock = Computer(), [T0]
+        f = focused(computer, clock, added="reddit.com", minutes="1")
+        computer.open = [Tab("Google Chrome", 1, 1, "https://www.reddit.com/r/all", True), Tab("Google Chrome", 1, 2, "https://mail.google.com/", False)]
+        for _ in range(40):
+            clock[0] += 2
+            f.watch()
+        self.assertEqual([t.url for t, _ in computer.replaced], ["https://www.reddit.com/r/all"])  # Yours is stopped; mail isn't
 
     def test_off_a_mac_it_says_so_and_does_nothing(self):
         f = Focused(computer=None, settings=Memory())

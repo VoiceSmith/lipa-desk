@@ -1,23 +1,23 @@
 ---
 name: focused
-version: 0.1.0
+version: 0.2.0
 title: Stay focused
 icon: 🎯
 kind: user
-description: Stops reels after ten, and long stays on toxic sites like YouTube, Instagram and Facebook, so you stay on what matters.
+description: Stops reels after ten, and long stays on addictive sites like YouTube, Instagram and Facebook, so you stay on what matters.
 ---
 
 # Focused
 
 The Focused agent. A user agent: on from the start; switch it off in Settings › Agents. It needs no internet (no `network`) and no model.
 
-While it is on, every two seconds it looks at the tabs open in your browsers, on this computer. Only toxic sites count
+While it is on, every two seconds it looks at the tabs open in your browsers, on this computer. Only addictive sites count
 (YouTube, Instagram, Facebook, LinkedIn, game sites); every other tab is ignored.
 
 - **Reels:** each swipe is a new reel. After 10, they're stopped.
-- **Time:** 10 minutes in a row on a toxic site, and it's stopped.
+- **Time:** 10 minutes in a row on an addictive site, and it's stopped.
 
-A stopped tab shows a calm page, and toxic sites rest for 5 minutes. Mac first: Safari, Chrome, Brave, Edge and Arc, only
+A stopped tab shows a calm page, and addictive sites rest for 5 minutes. Mac first: Safari, Chrome, Brave, Edge and Arc, only
 those already open. Nothing leaves your computer.
 
 ## Tools
