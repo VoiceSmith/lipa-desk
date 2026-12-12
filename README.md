@@ -65,7 +65,21 @@ Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa"
 | **[⬇ Download for Linux](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage)** | AppImage |
 
 Always the newest version. Every release, with its notes: [releases page](https://github.com/lipalive/lipa-desk/releases).
-The app isn't signed yet, so the first time it opens needs one extra step ([below](#install)).
+
+**Mac, the first time you open it:** the app isn't signed by Apple yet, so macOS says *"lipa desk" Not Opened*.
+1. Click **Done** (not Move to Trash).
+2. Open **System Settings → Privacy & Security** and scroll down to *"lipa desk" was blocked*.
+3. Click **Open Anyway**, then confirm.
+
+**Windows, the first time you run it:** the app isn't signed yet, so a blue *"Windows protected your PC"* box appears.
+1. Click **More info**.
+2. Click **Run anyway**.
+
+If your browser warns about the download, choose **Keep**.
+
+**Linux:** make the file runnable first (`chmod +x lipa-desk-linux.AppImage`), then run it.
+
+Only once: after that it opens like any other app.
 
 ## Install
 
@@ -84,16 +98,16 @@ It downloads the latest `.dmg`, puts the app in Applications and opens it.
 **Option B: the .dmg**
 1. [Download the .dmg](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg),
    open it, and drag the app into **Applications**.
-2. The first time, right-click the app in Applications and choose **Open**, then **Open** again. (The app isn't signed by
-   Apple yet, so a plain double-click says it can't be checked.) If it still won't open: System Settings → Privacy &
-   Security → **Open Anyway**.
+2. Open it. The first time, macOS says it can't verify it: follow the three steps [above](#download) (**Done**,
+   then System Settings → Privacy & Security → **Open Anyway**).
 
 Either way, allow the microphone when the app asks.
 
 ### Windows
 
 1. [Download the setup .exe](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe) and run it.
-2. If Windows SmartScreen appears, choose **More info**, then **Run anyway** (not signed yet).
+2. The first time, Windows says it protected your PC: follow the two steps [above](#download) (**More info**, then
+   **Run anyway**).
 
 ### Linux
 
