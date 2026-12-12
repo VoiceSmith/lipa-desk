@@ -54,9 +54,6 @@ reaches everyone: build one to answer only plain, whole questions, so a song's w
 agents lipa desk ships can be system agents (no agent can make itself one), and like every agent they run in their own
 process and reach only the sites they list.
 
-Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
-[TRADEMARKS.md](TRADEMARKS.md).
-
 ## Install
 
 Always the newest version. Every release, with its notes: [releases page](https://github.com/lipalive/lipa-desk/releases).
