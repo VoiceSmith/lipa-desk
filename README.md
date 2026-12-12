@@ -1,8 +1,8 @@
 # lipa desk
 
 lipa desk is a free, open-source voice agent for your computer (Mac, Windows and Linux). Talk to it, and it does everyday
-things itself, like playing a song, telling a story or telling the time or date, with small models that run on your own
-machine.
+things itself, like playing a song, telling a story, write a tweet, apply for a job or telling the time or date,
+with small models that run on your own machine.
 
 ## Why a desktop agent
 
