@@ -40,7 +40,7 @@ def main() -> None:
     run(py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--extra-index-url", wheels,
         "--only-binary", "llama-cpp-python", f"{ROOT}[{extra}]", "pyinstaller")
 
-    collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime", "llama_cpp", "keyring"]
+    collect = ["kokoro_onnx", "espeakng_loader", "language_tags", "phonemizer", "onnxruntime", "llama_cpp", "keyring", "certifi"]
     collect += ["win32ctypes"] if sys.platform == "win32" else [] if sys.platform == "darwin" else ["secretstorage", "jeepney"]
     collect += ["mlx", "mlx_whisper", "mlx_lm"] if MAC_ARM else ["faster_whisper", "ctranslate2"]
     flags = [x for name in collect for x in ("--collect-all", name)]

@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lipa-speech"
-version = "0.3.4"
+version = "0.3.5"
 description = "lipa desk: talk to a lipa agent in English, with Whisper and Kokoro on your computer, plus desktop commands"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["aiohttp>=3.9", "numpy", "kokoro-onnx>=0.4", "soundfile", "keyring>=25"]  # keyring: the pairing token in your password store
+dependencies = ["aiohttp>=3.9", "numpy", "kokoro-onnx>=0.4", "soundfile", "keyring>=25", "certifi"]  # keyring: the pairing token in your password store; certifi: root certificates for the bundled app
 
 [project.optional-dependencies]
 mac = ["mlx-whisper"]          # Apple Silicon: Whisper on the GPU
