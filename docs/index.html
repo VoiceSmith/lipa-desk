@@ -19,6 +19,10 @@ a{color:inherit}
 .wrap{max-width:1160px;margin:0 auto;padding:0 28px}
 .hand{font-family:"Caveat","Marker Felt","Bradley Hand",cursive;font-weight:700}
 .marker{font-family:"Permanent Marker","Marker Felt",cursive}
+nav .links a.live{color:var(--blue);font-weight:800}
+.bizline{font-size:30px;margin-top:22px;color:var(--ink)}
+.bizline a{color:var(--blue);text-decoration:none;border-bottom:3px solid var(--yellow)}
+.biz{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
 /* nav */
 nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
 nav .logo{font-weight:800;font-size:24px;letter-spacing:-.5px}
@@ -82,14 +86,14 @@ code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:#f1f
 .tiny{font-size:16px;color:var(--grey);margin-top:14px}
 footer{padding:38px 0 60px;border-top:2.5px dashed var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;color:var(--grey);font-size:16px}
 footer a{color:var(--ink);font-weight:700}
-@media(max-width:900px){.hero,.build{grid-template-columns:1fr}.phonebox{margin-top:20px}.phonebox .note,.phonebox .arrow{display:none}nav .links{display:none}}
+@media(max-width:900px){.hero,.build,.biz{grid-template-columns:1fr}.phonebox{margin-top:20px}.phonebox .note,.phonebox .arrow{display:none}nav .links{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <nav>
   <div class="logo"><b>lipa</b> desk</div>
-  <div class="links"><a href="#say">Say it</a><a href="#agents">Agents</a><a href="#build">Build your own</a><a href="#get">Get it</a><a href="https://github.com/lipalive/lipa-desk">GitHub</a></div>
+  <div class="links"><a href="#say">Say it</a><a href="#agents">Agents</a><a href="#build">Build your own</a><a href="#get">Get it</a><a href="https://github.com/lipalive/lipa-desk">GitHub</a><a class="live" href="https://lipa.live/?utm_source=github&utm_medium=docs&utm_campaign=lipa-desk&utm_content=nav">lipa.live ↗</a></div>
 </nav>
 
 <header class="hero">
@@ -104,6 +108,7 @@ footer a{color:var(--ink);font-weight:700}
       <a class="btn main" href="#get">Get it, it's free</a>
       <a class="btn" href="https://github.com/lipalive/lipa-desk">Extend, contribute</a>
     </div>
+    <p class="hand bizline">Got a business? Give it a voice agent too: <a href="https://lipa.live/?utm_source=github&utm_medium=docs&utm_campaign=lipa-desk&utm_content=hero">lipa.live →</a></p>
   </div>
   <div class="phonebox">
     <div class="note hand">↑ watch it do its thing</div>
@@ -175,6 +180,18 @@ footer a{color:var(--ink);font-weight:700}
   </div>
 </div></section>
 
+<section id="business"><div class="wrap">
+  <div class="biz">
+    <div>
+      <h2>Got a business? <em>Give it a voice too.</em></h2>
+      <p class="lead" style="margin-bottom:22px"><b>lipa.live</b> is a voice agent on one link. Your visitors tap and talk, in 99 languages, at any hour, and it answers from your own page. Build yours in about a minute.</p>
+      <div class="cta"><a class="btn main" href="https://lipa.live/?utm_source=github&utm_medium=docs&utm_campaign=lipa-desk&utm_content=business">Build yours at lipa.live →</a></div>
+      <p class="hand note-hand">same team, same idea: just say it ♥</p>
+    </div>
+    <a href="https://lipa.live/?utm_source=github&utm_medium=docs&utm_campaign=lipa-desk&utm_content=business-image"><img class="banner" src="assets/lipa-live.png" alt="lipa.live: users don't want to type to a bot, they want to be heard"></a>
+  </div>
+</div></section>
+
 <section id="get"><div class="wrap">
   <h2>Get <em>lipa desk.</em></h2>
   <p class="lead">Free and open source, for Mac, Windows and Linux. Allow the microphone when it asks.</p>
@@ -189,7 +206,7 @@ footer a{color:var(--ink);font-weight:700}
 </div></section>
 
 <div class="wrap"><footer>
-  <div>lipa desk · by <a href="https://lipa.live">lipa.live</a></div>
+  <div>lipa desk · by <a href="https://lipa.live/?utm_source=github&utm_medium=docs&utm_campaign=lipa-desk&utm_content=footer">lipa.live</a></div>
   <div><a href="https://github.com/lipalive/lipa-desk">GitHub</a> · <a href="https://github.com/lipalive/lipa-desk/releases">Releases</a></div>
 </footer></div>
 
