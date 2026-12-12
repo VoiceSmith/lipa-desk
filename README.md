@@ -1,9 +1,46 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="lipa desk: turn your computer, your voice AI agent" width="100%">
+</p>
+
 # lipa desk
 
-lipa desk is a free, open-source voice agent for your computer (Mac, Windows and Linux).
+**Turn your computer into your voice AI agent.** Free, open source and private, for Mac, Windows and Linux.
+
+<p align="center">
+  <a href="https://lipalive.github.io/lipa-desk/"><b>🌐 Project page</b></a> &nbsp;·&nbsp;
+  <a href="https://youtube.com/shorts/3DKuSAP3FLI"><b>🎬 Watch the demo</b></a> &nbsp;·&nbsp;
+  <a href="#install"><b>⬇ Download</b></a> &nbsp;·&nbsp;
+  <a href="#an-agent"><b>🧩 Build your own agent</b></a>
+</p>
 
 *Talk to it, and it does everyday things itself, like playing a song, telling a story, writing a tweet, applying for a job
 or telling the time or date.* It runs with small models on your own machine.
+
+<p align="center">
+  <a href="https://youtube.com/shorts/3DKuSAP3FLI">
+    <img src="docs/assets/poster.png" alt="Watch lipa desk play a song, tell the time, write a tweet and open LinkedIn Jobs, by voice" width="300">
+  </a>
+</p>
+
+## Say it and it's done.
+
+| You say | lipa desk |
+|---|---|
+| "Can you play Die With A Smile song for me?" | Playing Die With A Smile song, on YouTube |
+| "Volume up." | Louder |
+| "What time is it?" | It's 11:50 PM |
+| "Can you write a tweet about Friday evening?" | Writes a short post and opens X; you check it and press Post |
+| "Can you apply for a job?" | Opens LinkedIn Jobs, searched and filtered; you apply |
+| "Schedule a task for tomorrow at noon." | Scheduled |
+
+<p align="center">
+  <img src="docs/assets/agents.png" alt="The agents in Settings: YouTube, Stay focused, Weather, Write a post on X" width="46%">
+  &nbsp;
+  <img src="docs/assets/listening.png" alt="Listening: say Lipa off or tap when done" width="46%">
+</p>
+
+> **Your agents framework, open source: extend, contribute, share.** Every skill is an agent. Add one, switch one off, or
+> write your own. 👉 [How to add your own agent](#an-agent)
 
 ## Why a desktop agent
 
