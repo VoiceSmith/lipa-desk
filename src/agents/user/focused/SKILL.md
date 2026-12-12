@@ -1,15 +1,16 @@
 ---
 name: focused
-version: 0.2.0
+version: 0.3.0
 title: Stay focused
 icon: 🎯
 kind: user
+starts: off
 description: Stops reels after ten, and long stays on addictive sites like YouTube, Instagram and Facebook, so you stay on what matters.
 ---
 
 # Focused
 
-The Focused agent. A user agent: on from the start; switch it off in Settings › Agents. It needs no internet (no `network`) and no model.
+The Focused agent. A user agent: off until you switch it on in Settings › Agents. It needs no internet (no `network`) and no model.
 
 While it is on, every two seconds it looks at the tabs open in your browsers, on this computer. Only addictive sites count
 (YouTube, Instagram, Facebook, LinkedIn, game sites); every other tab is ignored.

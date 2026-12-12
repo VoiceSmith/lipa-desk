@@ -39,6 +39,11 @@ def focused(computer, clock, **settings):
                    settings=Memory({"focused": settings}))
 
 
+class StartsTests(unittest.TestCase):
+    def test_it_starts_off_so_a_new_install_asks_nothing_of_the_browsers(self):
+        self.assertEqual(SKILLS.starts, "off")
+
+
 class SimpleRulesTests(unittest.TestCase):
     def test_the_examples_in_its_skill_md(self):
         text = Path(SKILLS_PATH).read_text()

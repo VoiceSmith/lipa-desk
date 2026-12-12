@@ -1,7 +1,7 @@
 # Focused
 
-Stops reels after ten, and long stays on addictive sites, so you stay on what matters. A user agent, on from the start;
-switch it off or change it in **Settings › Agents › Focused**.
+Stops reels after ten, and long stays on addictive sites, so you stay on what matters. A user agent, off until you
+switch it on in **Settings › Agents › Focused** (where you can change it too).
 
 - **Addictive sites:** YouTube, Instagram, Facebook, LinkedIn and game sites (Poki, CrazyGames, Miniclip, Roblox, Y8, Friv).
   Every other tab is ignored. Its own (`ADDICTIVE` in `watch.py`) always count; you add more in its settings, and remove those.

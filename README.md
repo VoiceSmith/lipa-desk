@@ -56,63 +56,45 @@ process and reach only the sites they list.
 Open source under the [GPL-3.0](LICENSE). Free to use with any lipa page. "lipa" and "lipa.live" are trademarks: see
 [TRADEMARKS.md](TRADEMARKS.md).
 
-## Download
-
-| | |
-|---|---|
-| **[⬇ Download for Mac](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg)** | Apple Silicon (M1 or newer) · or one line in Terminal ([below](#mac)) |
-| **[⬇ Download for Windows](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe)** | Windows 10 or 11 |
-| **[⬇ Download for Linux](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage)** | AppImage |
+## Install
 
 Always the newest version. Every release, with its notes: [releases page](https://github.com/lipalive/lipa-desk/releases).
 
-**Mac, the first time you open it:** the app isn't signed by Apple yet, so macOS says *"lipa desk" Not Opened*.
-1. Click **Done** (not Move to Trash).
-2. Open **System Settings → Privacy & Security** and scroll down to *"lipa desk" was blocked*.
-3. Click **Open Anyway**, then confirm.
-
-**Windows, the first time you run it:** the app isn't signed yet, so a blue *"Windows protected your PC"* box appears.
-1. Click **More info**.
-2. Click **Run anyway**.
-
-If your browser warns about the download, choose **Keep**.
-
-**Linux:** make the file runnable first (`chmod +x lipa-desk-linux.AppImage`), then run it.
-
-Only once: after that it opens like any other app.
-
-## Install
-
 ### Mac
 
-Two ways, the same app.
+**[⬇ Download for Mac](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg)** · Apple Silicon (M1 or newer)
 
-**Option A: one line in Terminal** (simplest; run it again any time to update):
+1. Open the `.dmg` and drag the app into **Applications**.
+2. Open it. The first time, the app isn't signed by Apple yet, so macOS says *"lipa desk" Not Opened*:
+   1. Click **Done** (not Move to Trash).
+   2. Open **System Settings → Privacy & Security** and scroll down to *"lipa desk" was blocked*.
+   3. Click **Open Anyway**, then confirm.
+
+Or one line in Terminal instead (it downloads the latest `.dmg`, puts the app in Applications and opens it, with no
+warning; run it again any time to update):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lipalive/lipa-desk/main/install.sh | sh
 ```
 
-It downloads the latest `.dmg`, puts the app in Applications and opens it.
-
-**Option B: the .dmg**
-1. [Download the .dmg](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-mac.dmg),
-   open it, and drag the app into **Applications**.
-2. Open it. The first time, macOS says it can't verify it: follow the three steps [above](#download) (**Done**,
-   then System Settings → Privacy & Security → **Open Anyway**).
-
 Either way, allow the microphone when the app asks.
 
 ### Windows
 
-1. [Download the setup .exe](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe) and run it.
-2. The first time, Windows says it protected your PC: follow the two steps [above](#download) (**More info**, then
-   **Run anyway**).
+**[⬇ Download for Windows](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-windows.exe)** · Windows 10 or 11
+
+1. Run the setup `.exe`. If your browser warns about the download, choose **Keep**.
+2. The first time, the app isn't signed yet, so a blue *"Windows protected your PC"* box appears:
+   1. Click **More info**.
+   2. Click **Run anyway**.
 
 ### Linux
 
-- [Download the .AppImage](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage), make it runnable (`chmod +x lipa-desk-linux.AppImage`),
-  then run it.
+**[⬇ Download for Linux](https://github.com/lipalive/lipa-desk/releases/latest/download/lipa-desk-linux.AppImage)** · AppImage
+
+Make it runnable (`chmod +x lipa-desk-linux.AppImage`), then run it.
+
+The warnings come only the first time: after that it opens like any other app.
 
 ### Update or remove
 
@@ -227,7 +209,7 @@ While developing, the app reads its screen from `src/engine/lipa_speech/ui`, so 
 engine instead, as the installer has it. Release builds always use the packed engine.
 If an engine is already running on port 8045, the app uses it instead of starting its own.
 Tagging `v*` builds installers for all three systems on GitHub Actions (`.github/workflows/build.yml`) into a draft
-release; publish it, then update the version and links in [Download](#download).
+release; publish it, then update the version and links in [Install](#install).
 
 | Setting (environment) | Default | |
 |---|---|---|
