@@ -1,8 +1,9 @@
 # lipa desk
 
-lipa desk is a free, open-source voice agent for your computer (Mac, Windows and Linux). Talk to it, and it does everyday
-things itself, like playing a song, telling a story, write a tweet, apply for a job or telling the time or date,
-with small models that run on your own machine.
+lipa desk is a free, open-source voice agent for your computer (Mac, Windows and Linux).
+
+*Talk to it, and it does everyday things itself, like playing a song, telling a story, writing a tweet, applying for a job
+or telling the time or date.* It runs with small models on your own machine.
 
 ## Why a desktop agent
 
@@ -45,7 +46,7 @@ answer, spoken here.
 Everything you say is offered to every agent at once; the one that knows it answers, and the rest goes to your lipa agent.
 Each agent runs in its own process, reaches only the sites it lists, and can't take lipa desk down with it.
 
-**Add your own:** a folder in `src/agents/user/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
+👉 **How to add your own agent:** a folder in `src/agents/user/` with a `SKILL.md` (what it can do, in plain words and examples), a `tools.py`
 (one method per tool) and, if you like, a `ui/` folder with its own card and settings page. See [An agent](#an-agent).
 
 **System agents need extra care.** They can't be switched off and still answer while music plays, so a mistake in one
