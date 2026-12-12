@@ -26,9 +26,6 @@ you ask ("play lo-fi jazz", "what time is it?").
 you speak -> speech to text (here) -> an agent here does it (YouTube, Clock, yours...) -> text to speech (here) -> you hear it
 ```
 
-**Connected to lipa.live:** connect your lipa page, and anything no agent here knows goes to your lipa agent; you hear its
-answer, spoken here.
-
 ## Agents
 
 - **System agents** come with lipa desk and are always on: [Clock](src/agents/system/clock/README.md) ("What time is it?").
